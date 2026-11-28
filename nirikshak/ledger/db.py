@@ -1,9 +1,9 @@
 """SQLite schema and connection helpers for the Quality Ledger.
 
-Schema follows CLAUDE.md. The `parts` table has one extra column, `seq`,
-an INTEGER PRIMARY KEY that fixes the order of the hash chain. It is not
-part of the hashed content: the prev_hash links already make reordering,
-insertion and deletion detectable.
+Schema follows CLAUDE.md. `parts` and `labels` each have one extra column,
+`seq`, an INTEGER PRIMARY KEY that fixes the order of that table's hash
+chain. It is not part of the hashed content: the prev_hash links already make
+reordering, insertion and deletion detectable.
 """
 
 from __future__ import annotations
@@ -25,8 +25,10 @@ PART_FIELDS: tuple[str, ...] = (
     "vib_rms",
     "current_a",
     "temp_c",
-    "operator_label",
 )
+
+# Columns of `labels` that are covered by its row_hash.
+LABEL_FIELDS: tuple[str, ...] = ("part_id", "ts", "label", "labelled_by")
 
 VERDICTS = ("PASS", "REJECT")
 SHIFTS = ("A", "B", "C")
@@ -47,12 +49,23 @@ CREATE TABLE IF NOT EXISTS parts (
     vib_rms        REAL,
     current_a      REAL,
     temp_c         REAL,
-    operator_label TEXT CHECK (operator_label IN ('real_defect', 'false_alarm')),
     prev_hash      TEXT NOT NULL,
     row_hash       TEXT NOT NULL UNIQUE
 );
 CREATE INDEX IF NOT EXISTS idx_parts_lot ON parts (lot_id);
 CREATE INDEX IF NOT EXISTS idx_parts_ts  ON parts (ts);
+
+-- Append-only operator labels, hash-chained separately from parts.
+CREATE TABLE IF NOT EXISTS labels (
+    seq            INTEGER PRIMARY KEY AUTOINCREMENT,
+    part_id        TEXT NOT NULL REFERENCES parts (part_id),
+    ts             TEXT NOT NULL,
+    label          TEXT NOT NULL CHECK (label IN ('real_defect', 'false_alarm')),
+    labelled_by    TEXT NOT NULL,
+    prev_hash      TEXT NOT NULL,
+    row_hash       TEXT NOT NULL UNIQUE
+);
+CREATE INDEX IF NOT EXISTS idx_labels_part ON labels (part_id);
 
 CREATE TABLE IF NOT EXISTS alerts (
     alert_id       INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -74,9 +74,23 @@ Table `parts`:
 | vib_rms | REAL | vibration RMS at capture |
 | current_a | REAL | motor current at capture |
 | temp_c | REAL | motor temperature at capture |
-| operator_label | TEXT | "real_defect", "false_alarm" or NULL |
 | prev_hash | TEXT | row_hash of previous row ("GENESIS" for first) |
 | row_hash | TEXT | SHA-256 of this row's fields (canonical JSON) + prev_hash |
+
+`parts` rows never change after insert. Operator labels arrive later, so they live in their own table.
+
+Table `labels` (append-only, its own hash chain, same hashing rule as `parts`):
+| column | type | meaning |
+|---|---|---|
+| part_id | TEXT | references parts.part_id |
+| ts | TEXT | ISO timestamp of the label |
+| label | TEXT | "real_defect" or "false_alarm" |
+| labelled_by | TEXT | operator name or ID |
+| prev_hash | TEXT | row_hash of previous label row ("GENESIS" for first) |
+| row_hash | TEXT | SHA-256 of this row's fields (canonical JSON) + prev_hash |
+
+A part's current label is its most recent `labels` row; a correction is a new row, never an UPDATE.
+`verify_chain()` checks both the `parts` and the `labels` chains.
 
 Other tables:
 - `alerts` (alert_id, ts, lot_id, window_start, window_end, leading_signal, description)

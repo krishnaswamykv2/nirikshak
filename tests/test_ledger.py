@@ -2,8 +2,17 @@ import sqlite3
 
 import pytest
 
-from nirikshak.ledger import GENESIS, append_part, compute_row_hash, connect, verify_chain
-from nirikshak.ledger.db import PART_FIELDS
+from nirikshak.ledger import (
+    GENESIS,
+    LABEL_FIELDS,
+    PART_FIELDS,
+    append_label,
+    append_part,
+    compute_row_hash,
+    connect,
+    current_label,
+    verify_chain,
+)
 
 
 def make_part(i: int, **overrides):
@@ -20,7 +29,6 @@ def make_part(i: int, **overrides):
         vib_rms=0.42 + i * 0.0001,
         current_a=3.1,
         temp_c=41.5,
-        operator_label=None,
     )
     part.update(overrides)
     return part
@@ -42,7 +50,12 @@ def filled(conn):
 
 def test_all_tables_created(conn):
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert {"parts", "alerts", "complaints", "reports_8d"} <= names
+    assert {"parts", "labels", "alerts", "complaints", "reports_8d"} <= names
+
+
+def test_parts_has_no_operator_label_column(conn):
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(parts)")}
+    assert "operator_label" not in cols
 
 
 def test_first_row_links_to_genesis(conn):
@@ -153,7 +166,7 @@ def test_ts_defaults_to_now_when_missing(conn):
     [
         ({"verdict": "MAYBE"}, "verdict"),
         ({"shift": "D"}, "shift"),
-        ({"operator_label": "dunno"}, "operator_label"),
+        ({"operator_label": "real_defect"}, "unknown"),
         ({"score": None}, "missing"),
         ({"colour": "red"}, "unknown"),
     ],
@@ -169,3 +182,79 @@ def test_duplicate_part_id_rejected_and_chain_untouched(filled):
         append_part(filled, **make_part(3))
     report = verify_chain(filled)
     assert report.ok and report.rows_checked == 10
+
+
+# ---------------------------------------------------------------- labels
+
+
+def test_label_chain_starts_at_genesis_and_links(filled):
+    h1 = append_label(filled, "L47-0004", "real_defect", "op_ravi", ts="2026-11-28T07:00:00Z")
+    h2 = append_label(filled, "L47-0006", "false_alarm", "op_ravi", ts="2026-11-28T07:01:00Z")
+    rows = filled.execute("SELECT prev_hash, row_hash FROM labels ORDER BY seq").fetchall()
+    assert rows[0]["prev_hash"] == GENESIS and rows[0]["row_hash"] == h1
+    assert rows[1]["prev_hash"] == h1 and rows[1]["row_hash"] == h2
+    row = filled.execute("SELECT * FROM labels WHERE seq = 2").fetchone()
+    assert compute_row_hash({k: row[k] for k in LABEL_FIELDS}, row["prev_hash"], LABEL_FIELDS) == h2
+
+
+def test_labelling_does_not_touch_parts_chain(filled):
+    before = filled.execute("SELECT row_hash FROM parts ORDER BY seq").fetchall()
+    append_label(filled, "L47-0004", "real_defect", "op_ravi")
+    after = filled.execute("SELECT row_hash FROM parts ORDER BY seq").fetchall()
+    assert [r[0] for r in before] == [r[0] for r in after]
+    report = verify_chain(filled)
+    assert report.ok and report.rows_checked == 11  # 10 parts + 1 label
+
+
+def test_correction_is_a_new_row_and_latest_wins(filled):
+    assert current_label(filled, "L47-0004") is None
+    append_label(filled, "L47-0004", "real_defect", "op_ravi")
+    append_label(filled, "L47-0004", "false_alarm", "qe_meena")
+    assert current_label(filled, "L47-0004") == "false_alarm"
+    n = filled.execute("SELECT COUNT(*) FROM labels WHERE part_id = 'L47-0004'").fetchone()[0]
+    assert n == 2  # history kept
+    assert verify_chain(filled).ok
+
+
+def test_label_for_unknown_part_rejected(filled):
+    with pytest.raises(ValueError, match="no part"):
+        append_label(filled, "L99-0001", "real_defect", "op_ravi")
+    assert filled.execute("SELECT COUNT(*) FROM labels").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize(
+    "label, by, message",
+    [("dunno", "op_ravi", "label must be"), ("real_defect", None, "missing")],
+)
+def test_invalid_labels_rejected(filled, label, by, message):
+    with pytest.raises(ValueError, match=message):
+        append_label(filled, "L47-0004", label, by)
+
+
+def test_direct_label_edit_is_detected(filled, tmp_path):
+    """Someone flips a real defect to a false alarm with an SQLite tool."""
+    append_label(filled, "L47-0004", "real_defect", "op_ravi")
+    append_label(filled, "L47-0006", "real_defect", "op_ravi")
+    assert verify_chain(filled).ok
+
+    tamper = sqlite3.connect(tmp_path / "ledger.db")
+    tamper.execute("UPDATE labels SET label = 'false_alarm' WHERE part_id = 'L47-0004'")
+    tamper.commit()
+    tamper.close()
+
+    report = verify_chain(filled)
+    print(f"\nverify_chain after label edit: {report}")
+    assert not report.ok
+    assert report.table == "labels"
+    assert report.bad_part_id == "L47-0004"
+    assert "row_hash mismatch" in report.reason
+    assert report.rows_checked == 10  # all parts fine, broke at first label
+
+
+def test_deleted_label_is_detected(filled):
+    for pid in ("L47-0001", "L47-0002", "L47-0003"):
+        append_label(filled, pid, "real_defect", "op_ravi")
+    filled.execute("DELETE FROM labels WHERE part_id = 'L47-0002'")
+    report = verify_chain(filled)
+    assert not report.ok
+    assert report.table == "labels" and report.bad_part_id == "L47-0003"
