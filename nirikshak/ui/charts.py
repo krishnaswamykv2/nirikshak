@@ -26,7 +26,7 @@ def _cfg(chart):
             .configure_axis(labelFont="Archivo", labelColor=GREY, labelFontSize=12, titleFont="IBM Plex Mono",
                             titleColor=GREY, titleFontSize=11, titleFontWeight=600, gridColor=GRID,
                             domainColor="#D5DAE3", tickColor="#D5DAE3")
-            .configure_legend(labelFont="Archivo", labelColor=GREY, labelFontSize=12, orient="top-left",
+            .configure_legend(labelFont="Archivo", labelColor=GREY, labelFontSize=12, orient="top",
                               title=None, symbolStrokeWidth=3, symbolType="stroke", direction="horizontal")
             .configure_text(font="IBM Plex Sans"))
 
@@ -46,7 +46,7 @@ def markers_df(events: list[dict]) -> pd.DataFrame:
     return df
 
 
-def _marker_layers(m: pd.DataFrame, y_top: float | None = None):
+def _marker_layers(m: pd.DataFrame, labels: bool = True):
     if m.empty:
         return []
     color = alt.Color("c:N", scale=None, legend=None)     # literal colours: no shared scale with the series
@@ -55,7 +55,7 @@ def _marker_layers(m: pd.DataFrame, y_top: float | None = None):
                                        alt.Tooltip("t:T", format="%H:%M:%S", title="Time")])
     text = alt.Chart(m).mark_text(align="left", baseline="top", dx=5, dy=4, fontSize=12, fontWeight=600).encode(
         x="t:T", y=alt.Y("y:Q", scale=None), text="label:N", color=color)
-    return [rule, text]
+    return [rule, text] if labels else [rule]
 
 
 def overlay(drift: pd.DataFrame, score_base: tuple[float, float], vib_base: tuple[float, float],
@@ -74,7 +74,8 @@ def overlay(drift: pd.DataFrame, score_base: tuple[float, float], vib_base: tupl
     lines = base.mark_line(strokeWidth=2.5, interpolate="monotone").encode(
         y=alt.Y("sigma:Q", title="Change from baseline (σ)"), color=color)
     pts = base.mark_point(size=70, filled=True, stroke="white", strokeWidth=2).encode(
-        y="sigma:Q", color=color, opacity=alt.condition(hover, alt.value(1), alt.value(0)),
+        y="sigma:Q", color=alt.Color("series:N", scale=alt.Scale(domain=["Rolling PASS score", "Vibration RMS"],
+                                                                 range=[SCORE, VIB]), legend=None), opacity=alt.condition(hover, alt.value(1), alt.value(0)),
         tooltip=[alt.Tooltip("part_id:N", title="Part"), alt.Tooltip("t:T", format="%H:%M:%S", title="Time"),
                  alt.Tooltip("rolling_pass_score:Q", format=".3f", title="Rolling PASS score"),
                  alt.Tooltip("vib_roll:Q", format=".2f", title="Vibration RMS (mm/s)"),
@@ -93,21 +94,22 @@ def score_panel(drift: pd.DataFrame, reject_threshold: float, drift_limit: float
     pts = alt.Chart(d).mark_circle(size=22, opacity=0.55).encode(
         x=x, y=alt.Y("score:Q", title="Anomaly score"),
         color=alt.Color("verdict:N", scale=alt.Scale(domain=["PASS", "REJECT"], range=["#9AA3B5", "#E03131"]),
-                        legend=alt.Legend(title=None)),
+                        legend=alt.Legend(title=None, symbolType="circle", symbolStrokeWidth=0)),
         tooltip=[alt.Tooltip("part_id:N", title="Part"), alt.Tooltip("t:T", format="%H:%M:%S", title="Time"),
                  alt.Tooltip("score:Q", format=".4f"), "verdict:N"])
     roll = alt.Chart(d).mark_line(color=SCORE, strokeWidth=2.5).encode(
         x=x, y="rolling_pass_score:Q",
         tooltip=[alt.Tooltip("part_id:N", title="Part"),
                  alt.Tooltip("rolling_pass_score:Q", format=".4f", title="Rolling PASS score")])
-    refs = [{"y": reject_threshold, "label": f"reject threshold {reject_threshold:.4f}", "c": "#C92A2A"}]
-    if drift_limit is not None:
-        refs.append({"y": drift_limit, "label": f"drift limit {drift_limit:.3f}", "c": MARK["alert"]})
+    refs = [{"y": reject_threshold, "label": f"reject threshold {reject_threshold:.4f}", "c": "#C92A2A", "dy": -7}]
+    if drift_limit is not None:      # label the lower line below it, so close lines do not collide
+        refs.append({"y": drift_limit, "label": f"drift limit {drift_limit:.3f}", "c": MARK["alert"], "dy": 9})
     r = pd.DataFrame(refs)
     rules = alt.Chart(r).mark_rule(strokeDash=[2, 3], strokeWidth=1.5).encode(
         y="y:Q", color=alt.Color("c:N", scale=None))
-    rtext = alt.Chart(r).mark_text(align="left", dy=-6, fontSize=11).encode(
-        y="y:Q", x=alt.value(6), text="label:N", color=alt.Color("c:N", scale=None))
+    rtext = alt.layer(*[alt.Chart(r.iloc[[i]]).mark_text(align="left", dy=int(r["dy"].iloc[i]), fontSize=11,
+                                                          fontWeight=600).encode(
+        y="y:Q", x=alt.value(6), text="label:N", color=alt.Color("c:N", scale=None)) for i in range(len(r))])
     return _cfg(alt.layer(pts, roll, rules, rtext, *_marker_layers(markers_df(events)))
                 .resolve_scale(color="independent").properties(height=height))
 
@@ -121,5 +123,5 @@ def sensor_panel(parts: pd.DataFrame, sensor: str, events: list[dict], height: i
         tooltip=[alt.Tooltip("part_id:N", title="Part"), alt.Tooltip("t:T", format="%H:%M:%S", title="Time"),
                  alt.Tooltip(f"{sensor}:Q", format=".2f")])
     roll = alt.Chart(d).mark_line(color=c, strokeWidth=2.5).encode(x=_x(), y="roll:Q")
-    return _cfg(alt.layer(raw, roll, *_marker_layers(markers_df(events)))
+    return _cfg(alt.layer(raw, roll, *_marker_layers(markers_df(events), labels=False))
                 .resolve_scale(color="independent").properties(height=height))

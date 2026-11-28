@@ -76,3 +76,14 @@ def test_live_play_advances(ledger):
     assert at.session_state.cursor == start + at.session_state.speed
     {b.label: b for b in at.button}["Pause"].click().run()
     assert not at.session_state.playing
+
+
+def test_drift(ledger):
+    at = app("views/drift.py")
+    assert not at.exception
+    s, d = ds.alert_summary(), ds.drift_summary()
+    text = html_text(at)
+    for t in (s["onset_ts"], s["alert_ts"], s["first_reject_ts"]):     # onset, alert, first confirmed reject
+        assert t[11:16] in text
+    assert f"alert limit {d['limit']:.3f}" in text and s["onset_part"] in text
+    assert len(at.get("vega_lite_chart")) == 5            # overlay, raw score, 3 sensors
