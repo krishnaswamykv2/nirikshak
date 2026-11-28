@@ -155,12 +155,14 @@ button[data-testid="stBaseButton-primary"]:hover{background:#2A2DA8}
   border:1px solid #D5DAE3;border-radius:8px;background:#fff}
 [data-testid="stWidgetLabel"] p{font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.08em;
   text-transform:uppercase;color:#4E5767}
-[data-testid="stSegmentedControl"] button{font:600 13px 'IBM Plex Sans',sans-serif}
-[data-testid="stSegmentedControl"] button[kind="segmented_controlActive"],
-[data-testid="stBaseButton-segmented_controlActive"]{background:#1C2340;color:#fff;border-color:#1C2340}
-[data-testid="stBaseButton-pills"],[data-testid="stBaseButton-pillsActive"]{border-radius:999px;
-  font:600 12px 'IBM Plex Sans',sans-serif;padding:4px 12px;min-height:30px}
-[data-testid="stBaseButton-pillsActive"]{background:#1C2340;color:#fff;border-color:#1C2340}
+[data-testid="stButtonGroup"] button{font:600 13px 'IBM Plex Sans',sans-serif;background:#fff;border-color:#D5DAE3}
+[data-testid="stButtonGroup"] button p{font:600 13px 'IBM Plex Sans',sans-serif;color:#1B2230}
+[data-testid="stButtonGroup"] button[data-selected="true"]{background:#1C2340 !important;border-color:#1C2340 !important}
+[data-testid="stButtonGroup"] button[data-selected="true"] p{color:#fff}
+[data-testid="stButtonGroup"] button[data-variant="pills"]{border-radius:999px;padding:4px 12px;min-height:30px}
+[data-testid="stButtonGroup"] button[data-variant="pills"] p{font-size:12px}
+[data-testid="stSelectbox"] [data-baseweb="select"]>div{border:1px solid #D5DAE3;background:#fff;border-radius:8px;
+  font:500 14px 'IBM Plex Sans',sans-serif;min-height:42px}
 [data-testid="stExpander"] details{background:#fff;border:1px solid #E3E7EE;border-radius:10px}
 [data-testid="stAlert"]{border-radius:10px}
 [data-testid="stImage"] img{border-radius:10px}

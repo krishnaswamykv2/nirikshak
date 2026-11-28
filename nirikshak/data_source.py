@@ -608,3 +608,25 @@ def latest_report(lot: str | None = None) -> dict | None:
     d = dict(row)
     d["report"] = json.loads(d.pop("json"))
     return d
+
+
+def sensor_baselines() -> dict[str, tuple[float, float]]:
+    """sensor -> (mean, sd) over the drift engine's baseline period (first `baseline_n` parts)."""
+    n = engine.DriftConfig().baseline_n
+    p = load_parts(n)
+    return {s: (float(p[s].mean()), float(p[s].std(ddof=1))) for s in engine.SENSORS}
+
+
+def score_baseline() -> tuple[float, float] | None:
+    """(mean, sd) of the drift engine's PASS-score baseline, or None if it cannot run."""
+    s = drift_summary()
+    return (s["baseline_mean"], s["baseline_sd"]) if s["baseline_mean"] is not None else None
+
+
+def load_labels() -> pd.DataFrame:
+    """All `labels` rows in chain order (part_id, ts, label, labelled_by)."""
+    conn = _conn()
+    try:
+        return pd.read_sql_query("SELECT part_id, ts, label, labelled_by FROM labels ORDER BY seq", conn)
+    finally:
+        conn.close()

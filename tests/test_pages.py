@@ -49,3 +49,30 @@ def test_overview_shows_broken_chain(ledger):
     at = app()
     assert not at.exception
     assert "Ledger chain broken at L46-0050" in html_text(at)
+
+
+def test_live_replay(ledger):
+    at = app("views/live.py")
+    assert not at.exception
+    buttons = lambda: {b.label: b for b in at.button}
+    assert {"Play", "Reset shift", "Skip to end"} <= set(buttons())
+    buttons()["Reset shift"].click().run()
+    assert at.session_state.cursor == 1 and "Drift alert #" not in html_text(at)
+    buttons()["Skip to end"].click().run()          # was test_app_flow: alert shown after the shift
+    assert not at.exception
+    assert at.session_state.cursor == len(ds.load_parts())
+    text = html_text(at)
+    a = ds.load_alerts().iloc[0]
+    assert f"Drift alert #{a['alert_id']} on lot {a['lot_id']} at {a['ts'][11:16]}" in text
+    last = ds.load_parts().iloc[-1]
+    assert last["part_id"] in text and f"{last['score']:.4f}" in text and last["verdict"] in text
+
+
+def test_live_play_advances(ledger):
+    at = app("views/live.py")
+    start = at.session_state.cursor
+    {b.label: b for b in at.button}["Play"].click().run()
+    assert at.session_state.playing and not at.exception
+    assert at.session_state.cursor == start + at.session_state.speed
+    {b.label: b for b in at.button}["Pause"].click().run()
+    assert not at.session_state.playing

@@ -75,3 +75,39 @@ def llm_status() -> tuple[str, bool]:
 def verify():
     """verify_chain on the real ledger (not cached: it is the point of the check)."""
     return ds.verify_ledger()
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def sensor_baselines(key):
+    return ds.sensor_baselines()
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def labels(key):
+    return ds.load_labels()
+
+
+@st.cache_data(show_spinner=False, max_entries=512)
+def thumb(path: str, size: int = 160) -> str | None:
+    """Small JPEG data URI of an image file (for HTML thumbnails), or None if the file is missing."""
+    import base64
+    import io
+
+    from PIL import Image
+    full = ds.ROOT / path
+    if not full.exists():
+        return None
+    im = Image.open(full).convert("RGB")
+    im.thumbnail((size, size))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=82)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def replay_state(total: int) -> None:
+    """Replay cursor (parts shown so far), play flag and speed, shared by every page."""
+    ss = st.session_state
+    ss.setdefault("cursor", min(120, total))
+    ss.setdefault("playing", False)
+    ss.setdefault("speed", 5)
+    ss.setdefault("view", "Heatmap overlay")
