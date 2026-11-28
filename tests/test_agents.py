@@ -15,16 +15,16 @@ COMPLAINT = "Lot 47: 3 screws with damaged threads"
 
 GOOD_TRACE = {"lot_id": "L47", "defect_description": "damaged threads", "quantity": 3}
 GOOD_RC = {
-    "hypothesis": "Likely fixture clamp wear: vib_rms left its baseline 1.80 at 14:38 (L47-0008), "
-                  "9.5 min before the score drift, with r=0.78; current_a and temp_c did not change. "
-                  "To be confirmed by maintenance.",
+    "hypothesis": "Likely fixture clamp wear: a loose part vibrates during rolling and damages the thread. "
+                  "vib_rms tracks the anomaly score with r=0.78 from its onset part L47-0008; current_a and "
+                  "temp_c did not change. To be confirmed by maintenance.",
     "five_why": ["Why damaged threads? Because rolling pressure was uneven.",
                  "Why uneven? Because the part moved in the fixture.",
                  "Why did it move? Because the clamp jaws were worn.",
                  "Why worn jaws not found? Because the PM has no wear check.",
                  "Why no check? Because vibration is not a monitored characteristic."],
-    "escape_point": "The drift alert at 15:06 came before the first confirmed reject at 15:26 (L47-0103), "
-                    "but no hold rule tied the alert to dispatch.",
+    "escape_reason": "No rule tied the drift alert to holding the lot, so passed parts in the drift window "
+                     "were not quarantined.",
     "similar_case_id": "8D-2025-014", "confidence": "medium",
 }
 GOOD_REPORT = {
@@ -35,7 +35,7 @@ GOOD_REPORT = {
                     "due_days": 3},
                    {"action": "Drift alert puts the running lot on dispatch hold", "owner": "Team leader",
                     "due_days": 7}],
-    "d6_summary": "Run 3 shifts after the jaw change and confirm vib_rms stays near 1.80 and PASS scores "
+    "d6_summary": "Once the jaws are changed, run 3 shifts and confirm vib_rms stays near 1.80 and PASS scores "
                   "stay below the drift limit 0.463.",
     "d7_actions": [{"action": "Add clamp jaw wear check to the weekly PM checklist", "owner": "Maintenance",
                     "due_days": 14},
@@ -84,6 +84,11 @@ def test_happy_path_llm_text_in_report_facts_from_ledger(ledger):
     assert GOOD_RC["hypothesis"] in d4["statement"] and d4["five_why"] == GOOD_RC["five_why"]
     assert d4["statement"].startswith("Ledger evidence:")                # Python facts stay first
     assert "Similar past case: 8D-2025-014" in d4["statement"]
+    # escape point: Python's ledger timing first, then the LLM's reason
+    assert d4["escape_point"] == (
+        "Sequence from the ledger: vib_rms left its baseline at 14:38 (L47-0008); the drift alert followed at "
+        "15:06 (L47-0063), 27.5 min after that onset; the first confirmed real-defect reject came at 15:26 "
+        "(L47-0103), 20.0 min after the alert. " + GOOD_RC["escape_reason"])
     assert rep["D2_problem"]["is_is_not"][0]["is"] == GOOD_REPORT["what_is"]
     assert rep["D5_corrective_action"]["actions"][0]["owner"] == "Maintenance"
     assert rep["D7_prevent_recurrence"]["actions"][1]["due"] > rep["D5_corrective_action"]["actions"][0]["due"]
@@ -141,7 +146,7 @@ def test_retry_with_error_then_accepted(ledger):
 
 
 def test_unknown_part_id_rejected(ledger):
-    bad = {**GOOD_RC, "escape_point": "Part L47-9999 escaped after the alert at 15:06."}
+    bad = {**GOOD_RC, "escape_reason": "Part L47-9999 escaped because no hold rule existed."}
     res = graph.run_investigation(COMPLAINT, llm=FakeLLM(root_cause=[bad]))
     log = next(e for e in res.log if e["step"] == "root_cause")
     assert "part IDs not in the ledger: L47-9999" in log["attempts"][0]["error"]
@@ -396,3 +401,56 @@ def test_copied_machine_code_retried_then_fallback(ledger):
     assert rep["D5_corrective_action"]["written_by"].startswith(graph.FALLBACK)
     assert "TR-2" not in json.dumps({k: v for k, v in rep.items() if k != "agents"})
     assert rep["D4_root_cause"]["written_by"].startswith("fake-gemma")
+
+
+# --- timing is Python's; part IDs per field and role ----------------------------
+
+@pytest.mark.parametrize("text, ok", [
+    ("The drift alert at 15:06 was missed", False),
+    ("the reject came 20 minutes later", False),
+    ("vibration rose before the drift", False),
+    ("defects appeared after the alert", False),
+    ("within minutes", False),
+    ("ran for 2 h", False),
+    ("No rule tied the drift alert to holding the lot", True),
+    ("Once the fix is in place, run 3 shifts", True),
+    ("Similar to 8D-2025-014; lot L47 part L47-0103", True),
+])
+def test_timing_guard(text, ok):
+    if ok:
+        guards.timing_guard({"t": text})
+    else:
+        with pytest.raises(guards.GuardError, match="times, durations or order"):
+            guards.timing_guard({"t": text})
+
+
+@pytest.mark.parametrize("obj, err", [
+    ({"what_is": "thread_side on L47-0103"}, None),                                   # confirmed reject
+    ({"what_is": "thread_side on L47-0063 and L47-0008"}, "not a confirmed real-defect reject"),
+    ({"hypothesis": "vib_rms rose from the onset part L47-0008"}, None),
+    ({"escape_reason": "The drift alert part L47-0063 was not acted on."}, None),
+    ({"five_why": ["Why? Because the first confirmed reject L47-0103 had thread damage."]}, None),
+    ({"hypothesis": "The drift alert came at L47-0008."}, "is the vibration onset part but is cited as the drift"),
+    ({"escape_reason": "Part L47-0063 escaped."}, "without its role"),
+    ({"hypothesis": "Reject L47-0050 shows damage."}, "is not the onset, drift alert or first confirmed reject"),
+    ({"d5_actions": [{"action": "Re-inspect L47-0103"}]}, "do not cite part IDs"),
+])
+def test_part_role_guard(ledger, obj, err):
+    brief, _, _ = _l47_brief_and_cases(ledger)
+    assert (brief["onset_part"], brief["alert_part"], brief["first_confirmed_reject_part"]) == (
+        "L47-0008", "L47-0063", "L47-0103")
+    if err is None:
+        guards.part_role_guard(obj, brief)
+    else:
+        with pytest.raises(guards.GuardError, match=err):
+            guards.part_role_guard(obj, brief)
+
+
+def test_llm_timing_claim_retried_then_template(ledger):
+    bad = {**GOOD_RC, "escape_reason": "The drift alert came 20 minutes after the first reject."}
+    llm = FakeLLM(root_cause=[bad, bad])
+    res = graph.run_investigation(COMPLAINT, llm=llm)
+    retry = [c for c in llm.calls if c["step"] == "root_cause"][1]["messages"][-1]["content"]
+    assert "times, durations or order-of-events words: minutes, after" in retry
+    d4 = res.investigation.report["D4_root_cause"]
+    assert d4["written_by"].startswith(graph.FALLBACK) and "20 minutes after the first" not in d4["escape_point"]

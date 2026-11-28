@@ -100,7 +100,7 @@ def _due(start: date, days: int) -> str:
 
 
 def merge(rep: dict, rc: dict | None, rp: dict | None, cases: list[dict], wb_rc: str, wb_rp: str,
-          start: date) -> dict:
+          start: date, brief: dict | None = None) -> dict:
     """Put agent text into the ledger-filled 8D dict. D4 statement already holds the hypothesis."""
     rep = copy.deepcopy(rep)
     if rp:
@@ -118,7 +118,8 @@ def merge(rep: dict, rc: dict | None, rp: dict | None, cases: list[dict], wb_rc:
                                 f"Agent confidence: {rc['confidence']}.")
             d4["evidence"] = [*d4["evidence"], case["id"]]
         d4["five_why"] = rc["five_why"]
-        d4["escape_point"] = rc["escape_point"]
+        # Times, gaps and the order of events are Python's; the LLM only says why it escaped.
+        d4["escape_point"] = f"{tools.timing_sentence(brief)} {rc['escape_reason']}" if brief else rc["escape_reason"]
     rep["D2_problem"]["written_by"] = f"{wb_rp} (What row); summary and other rows from ledger facts"
     rep["D4_root_cause"]["written_by"] = f"{wb_rc} (hypothesis, 5-Why, escape point); evidence from ledger"
     for k in ("D5_corrective_action", "D6_implementation_validation", "D7_prevent_recurrence"):
@@ -219,7 +220,7 @@ def run_investigation(text: str, llm=None, replay_path: Path | None = None) -> R
             hyp = rc["hypothesis"] if rc else ds.TEMPLATE_HYPOTHESIS
             rep = ds.template_report(f, complaint, hypothesis=hyp)
             start = datetime.fromisoformat(complaint["ts"]).date()
-            rep = merge(rep, rc, rp, cases, wb_rc, wb_rp, start)
+            rep = merge(rep, rc, rp, cases, wb_rc, wb_rp, start, brief)
             models = sorted({w.split(" ")[0] for w in (wb_rc, wb_rp) if w != FALLBACK})
             rep["generated_by"] = (f"Nirikshak agents (facts: ledger, Python; narrative: "
                                    f"{', '.join(models) or 'sample 8D template'}{'; ' + REPLAY_NOTE if replay_used else ''})")

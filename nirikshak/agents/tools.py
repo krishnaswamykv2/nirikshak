@@ -50,8 +50,27 @@ def facts_brief(f: dict, defect: str, quantity: int | None) -> dict:
                   "first_confirmed_reject_part": fr["part_id"],
                   "alert_to_first_reject_min": round(ds._min_between(a["ts"], fr["ts"]), 1)})
     seen, not_seen = defect_types(f)
-    b.update({"defect_types_seen": seen, "defect_types_not_seen": not_seen})
+    b.update({"defect_types_seen": seen, "defect_types_not_seen": not_seen,
+              "confirmed_reject_parts": sorted(p["part_id"] for p in f["rejects"]
+                                               if p["operator_label"] == "real_defect")})
     return b
+
+
+def timing_sentence(b: dict) -> str:
+    """The order of events with times and gaps, written from the ledger (never by the LLM)."""
+    sig, onset, fr = b.get("leading_signal"), b.get("leading_signal_onset"), b.get("first_confirmed_reject_time")
+    parts = []
+    if onset:
+        parts.append(f"{sig} left its baseline at {onset} ({b['onset_part']})")
+        parts.append(f"the drift alert followed at {b['alert_time']} ({b['alert_part']}), "
+                     f"{b['onset_to_alert_min']:.1f} min after that onset")
+    else:
+        parts.append(f"the drift alert came at {b['alert_time']} ({b['alert_part']}) with no sensor moving first")
+    if fr:
+        gap = b["alert_to_first_reject_min"]
+        rel = f"{gap:.1f} min after the alert" if gap >= 0 else f"{-gap:.1f} min before the alert"
+        parts.append(f"the first confirmed real-defect reject came at {fr} ({b['first_confirmed_reject_part']}), {rel}")
+    return f"Sequence from the ledger: {'; '.join(parts)}."
 
 
 def defect_types(f: dict) -> tuple[dict[str, int], list[str]]:
@@ -79,6 +98,7 @@ LABELS = {
     "suspect_pass_parts": "Parts that passed inspection in drift window (suspect, may have shipped)",
     "defect_types_seen": "Defect types of the confirmed real-defect rejects (count)",
     "defect_types_not_seen": "Defect types of this part not seen in the drift window",
+    "confirmed_reject_parts": "Confirmed real-defect reject parts in drift window",
     "leading_signal": "Leading sensor signal", "quiet_sensors": "Sensors with no related change",
     "leading_signal_baseline": "Leading signal baseline value",
     "leading_signal_onset": "Vibration onset time", "onset_part": "Part at vibration onset",

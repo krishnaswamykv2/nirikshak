@@ -12,10 +12,12 @@ Rules:
 - FACTS come from the plant's quality ledger. Use ONLY numbers, times and part IDs that appear in FACTS. Read the GLOSSARY and respect NOT KNOWN.
 - PAST CASES are earlier 8Ds on other parts and machines. Use them only for the type of cause and the reasoning. You may cite a past case only by its ID and root-cause category. Never copy its numbers, ratings, sampling rates, machine, line or part names.
 - Write plain English. Do not write data field names.
+- TIMING IS WRITTEN BY THE SYSTEM, NOT BY YOU. The report already states every time, duration and the order of events (onset, drift alert, first reject) from the ledger. Never write a clock time, a number of minutes, hours or seconds, or words that state an order of events (before, after, earlier, later, prior to, preceded, followed by, subsequent). Explain only WHY.
+- Part IDs: in D4 you may cite only the part at vibration onset, the part at the drift alert and the first confirmed reject part, each next to its own role (e.g. "the drift alert part L47-0063"). Citing no part IDs is fine.
 - The cause is not proven. Write the hypothesis as something for the team to confirm, e.g. "likely ... ; to be confirmed by ...".
-- hypothesis: 2-3 sentences. Name the likely physical cause, cite the vibration onset time, the minutes from onset to the drift window start and the correlation r from FACTS, and say that the other sensors did not change.
+- hypothesis: 2-3 sentences. Name the likely physical cause and how it produces the defect, name the leading signal and its correlation r with the anomaly score, and say that the other sensors did not change.
 - five_why: exactly 5 short steps, each "Why ...? Because ...", from the defect down to a system cause (a missing check or rule).
-- escape_point: 1-2 sentences on why defective parts got past the plant's controls: the drift alert time, the first confirmed reject time and the minutes between them from FACTS, and that passed parts in the drift window were not held. Do not say when parts reached the customer (NOT KNOWN).
+- escape_reason: 1-2 sentences on WHY defective parts got past the plant's controls (for example: no rule linked the drift alert to holding the lot, passed parts in the drift window were not quarantined, damaged parts scored below the reject threshold). Do not say when parts reached the customer (NOT KNOWN).
 - similar_case_id: the id of the past case that matches best, or "none".
 Return JSON only."""
 
@@ -27,11 +29,11 @@ def schema(case_ids: list[str]) -> dict:
             "hypothesis": {"type": "string", "minLength": 40, "maxLength": 700},
             "five_why": {"type": "array", "minItems": 5, "maxItems": 5,
                          "items": {"type": "string", "minLength": 10, "maxLength": 300}},
-            "escape_point": {"type": "string", "minLength": 20, "maxLength": 500},
+            "escape_reason": {"type": "string", "minLength": 20, "maxLength": 500},
             "similar_case_id": {"type": "string", "enum": [*case_ids, "none"]},
             "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
         },
-        "required": ["hypothesis", "five_why", "escape_point", "similar_case_id", "confidence"],
+        "required": ["hypothesis", "five_why", "escape_reason", "similar_case_id", "confidence"],
         "additionalProperties": False,
     }
 

@@ -20,6 +20,13 @@ text, except sensor names, operator label values and defect-type names.
 
 what_row_guard (D2 What row): Is names every defect type seen in the confirmed rejects, Is-not
 names every type not seen, and neither names a type from the other side.
+
+timing_guard: no clock time, duration (minutes / hours / seconds) or order-of-events word
+(before, after, earlier, later, ...) in any LLM field. Python writes all timing sentences.
+
+part_role_guard: part IDs per field. D2 What: only confirmed real_defect rejects in the drift
+window. D4: only the onset, drift-alert and first-reject parts, each with its own role word
+nearest to it in the sentence. D5-D7: none.
 """
 from __future__ import annotations
 
@@ -272,6 +279,71 @@ def what_row_guard(obj: dict, brief: dict) -> None:
         raise GuardError("; ".join(errs) + f". Seen: {', '.join(seen)}. Not seen: {', '.join(not_seen)}.")
 
 
+TIMEWORD_RE = re.compile(
+    r"\b\d{1,2}:\d{2}(?::\d{2})?\b"                                         # clock time
+    r"|\b(?:minutes?|mins?|hours?|hrs?|seconds?|secs?)\b"                   # durations (any, with or without number)
+    r"|\b\d+(?:\.\d+)?\s*(?:h|s)\b"
+    r"|\b(?:before|after|earlier|later|prior to|preceded|precedes|preceding|followed by|subsequent(?:ly)?"
+    r"|afterwards|beforehand)\b", re.IGNORECASE)
+
+
+def timing_guard(obj: dict) -> None:
+    """Times, durations and order of events are written by Python, never by the LLM."""
+    bad, where = [], []
+    for path, s in _paths(obj):
+        b = [m.group(0) for m in TIMEWORD_RE.finditer(_sub(s, PART_RE, CASE_RE, DATE_RE))]
+        if b:
+            bad += b
+            where.append(f"{path}: \"{s}\"")
+    _fail([f"times, durations or order-of-events words: {', '.join(dict.fromkeys(bad))}"] if bad else [], where,
+          "The system writes every time, duration and the order of events from the ledger. Explain only WHY; "
+          "leave out clock times, minutes/hours/seconds and before/after/earlier/later.")
+
+
+D4_FIELDS = ("hypothesis", "five_why", "escape_reason")
+ROLE_RE = {
+    "onset": re.compile(r"\bonset\b|left (?:its )?baseline|started rising|began rising", re.IGNORECASE),
+    "alert": re.compile(r"\balert", re.IGNORECASE),
+    "reject": re.compile(r"\breject", re.IGNORECASE),
+}
+ROLE_NAME = {"onset": "vibration onset part", "alert": "drift alert part", "reject": "first confirmed reject part"}
+
+
+def part_role_guard(obj: dict, brief: dict) -> None:
+    """Part IDs per field: D2 What -> only confirmed real_defect rejects in the window; D4 -> only the
+    onset, alert and first-reject parts, each next to its own role word; other fields -> none."""
+    roles = {brief.get("onset_part"): "onset", brief.get("alert_part"): "alert",
+             brief.get("first_confirmed_reject_part"): "reject"}
+    roles.pop(None, None)
+    confirmed = set(brief.get("confirmed_reject_parts") or [])
+    errs, where = [], []
+    for path, s in _paths(obj):
+        field = path.split("[")[0].split(".")[0]
+        for sent in re.split(r"(?<=[.;!?])\s+", s):
+            for m in PART_RE.finditer(sent):
+                pid, err = m.group(0), None
+                if field in ("what_is", "what_is_not"):
+                    if pid not in confirmed:
+                        err = f"{pid} is not a confirmed real-defect reject in the drift window (D2 What)"
+                elif field in D4_FIELDS:
+                    if pid not in roles:
+                        err = f"{pid} is not the onset, drift alert or first confirmed reject part (D4)"
+                    else:
+                        hits = [(abs(k.start() - m.start()), r) for r, rx in ROLE_RE.items()
+                                for k in rx.finditer(sent)]
+                        nearest = min(hits)[1] if hits else None
+                        if nearest != roles[pid]:
+                            err = (f"{pid} is the {ROLE_NAME[roles[pid]]} but is cited "
+                                   f"{'as the ' + ROLE_NAME[nearest] if nearest else 'without its role'}")
+                else:
+                    err = f"{pid}: do not cite part IDs in {field}"
+                if err:
+                    errs.append(err)
+                    where.append(f"{path}: \"{s}\"")
+    _fail(errs, list(dict.fromkeys(where)),
+          "Cite a part only in its own role, or leave part IDs out.")
+
+
 def check(raw: str, schema: dict, brief: dict, part_ids: set[str], lot_ids: set[str],
           cases: list[dict]) -> dict:
     """Parse + all guards. Returns the object or raises GuardError with every failure for the retry."""
@@ -281,7 +353,8 @@ def check(raw: str, schema: dict, brief: dict, part_ids: set[str], lot_ids: set[
     errs = []
     for g in (lambda: number_guard(obj, brief), lambda: past_case_guard(obj, brief, cases),
               lambda: id_guard(obj, part_ids, lot_ids, case_ids), lambda: field_name_guard(obj, brief),
-              lambda: what_row_guard(obj, brief)):
+              lambda: what_row_guard(obj, brief), lambda: timing_guard(obj),
+              lambda: part_role_guard(obj, brief)):
         try:
             g()
         except GuardError as e:

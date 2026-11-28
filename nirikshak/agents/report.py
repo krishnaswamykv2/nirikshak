@@ -17,7 +17,9 @@ Rules:
 - ROOT CAUSE is the team's working hypothesis. Actions must address it, and the leading signal in FACTS.
 - PAST CASES show what worked before. Adapt the kind of action; you may cite a past case only by its ID and root-cause category. Never copy its numbers, ratings, sampling rates, machine, line or part names (say "the thread-rolling fixture", not a machine code).
 - Write plain English. Do not write data field names.
-- what_is / what_is_not: the "What" row of the Is/Is-not table. what_is = the customer's defect plus every defect type of the confirmed real-defect rejects, with its count from FACTS. what_is_not = every defect type of this part not seen in the drift window.
+- TIMING IS WRITTEN BY THE SYSTEM, NOT BY YOU. Never write a clock time, a number of minutes, hours or seconds, or order-of-events words (before, after, earlier, later, prior to, preceded, followed by, subsequent). Write "once the fix is in place", not "after the fix".
+- what_is / what_is_not: the "What" row of the Is/Is-not table. what_is = the customer's defect plus every defect type of the confirmed real-defect rejects, with its count from FACTS. what_is_not = every defect type of this part not seen in the drift window. In the What row you may cite only part IDs listed as confirmed real-defect reject parts (citing none is fine).
+- Do not cite part IDs in actions.
 - d5_actions: 2-3 permanent corrective actions on the cause (fix the machine, add an interlock or hold rule).
 - d6_summary: 1-2 sentences: how the fix will be implemented and validated (e.g. run shifts and check the signal and scores stay at baseline).
 - d7_actions: 2-3 actions that prevent recurrence on other machines and lines (PM checklist, PFMEA / control plan, training).
