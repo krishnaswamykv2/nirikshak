@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nirikshak · Evidence ledger</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EEF0F3;font-feature-settings:"tnum" 1}
+main{background-color:#EEF0F3;background-image:radial-gradient(#D3D8E1 1px,transparent 1px);background-size:22px 22px}
+h1{font-stretch:112%}
+.card{box-shadow:0 1px 2px rgba(13,18,32,.05),0 4px 14px rgba(13,18,32,.05)}
+td:first-child{font-family:'IBM Plex Mono',monospace;font-size:13px}
+a{color:#3B3FD8;text-decoration:none}a:hover{color:#2A2DA8}
+.card{background:#fff;border:1px solid #E3E7EE;border-radius:12px}
+.lbl{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#4E5767}
+.nav{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:8px;color:#AEB6C8;font:500 14px 'IBM Plex Sans',sans-serif}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font:600 12px 'IBM Plex Sans',sans-serif}
+td,th{padding:12px 16px;text-align:left;border-bottom:1px solid #EEF1F5;font:14px 'IBM Plex Sans',sans-serif;color:#1B2230}
+th{font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#4E5767;background:#F8F9FB}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:100vh;font-family:'IBM Plex Sans',sans-serif;color:#1B2230">
+  <aside style="flex:1 1 240px;max-width:260px;background:#0D1220;padding:24px 16px;display:flex;flex-direction:column;gap:28px;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 6px">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#7C83FF" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      <div>
+        <div style="font:800 18px Archivo,sans-serif;color:#fff;letter-spacing:.14em;font-stretch:120%">NIRIKSHAK</div>
+        <div style="font:500 11px Archivo,sans-serif;color:#8A93A8">AI quality engineer</div>
+      </div>
+    </div>
+    <nav style="display:flex;flex-direction:column;gap:4px">
+      <a class="nav" href="Main.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Overview</a>
+      <a class="nav" href="Live.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>Live inspection</a>
+      <a class="nav" href="Main.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/></svg>Drift &amp; sensors</a>
+      <a class="nav" href="Investigate.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>Complaints &amp; 8D</a>
+      <a class="nav" href="Ledger.dc.html" style="background:#1C2340;color:#fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Evidence ledger</a>
+      <a class="nav" href="Main.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 13.4H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.7 3V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z"/></svg>Recipes</a>
+    </nav>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:10px;background:#151B2E">
+      <div style="display:flex;align-items:center;gap:8px;font:600 12px 'IBM Plex Sans',sans-serif;color:#7EE2B8"><span style="width:8px;height:8px;border-radius:50%;background:#34D399"></span>Offline · on-site only</div>
+      <div style="font:12px/1.5 Archivo,sans-serif;color:#8A93A8">PatchCore · screw_v1<br>Gemma 3 4B via Ollama</div>
+    </div>
+  </aside>
+  <main style="flex:999 1 560px;min-width:0;padding:28px 36px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+    <header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px">
+      <div>
+        <div class="lbl">Tamper-evident record of every part</div>
+        <h1 style="margin:6px 0 0;font:800 32px Archivo,sans-serif;letter-spacing:-.025em">Evidence ledger</h1>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <button type="button" style="padding:11px 16px;border-radius:8px;border:1px solid #D5DAE3;background:#fff;font:600 14px 'IBM Plex Sans',sans-serif;color:#1B2230;cursor:pointer">Export lot passport</button>
+        <button type="button" style="padding:11px 16px;border-radius:8px;border:0;background:#0D1220;font:600 14px 'IBM Plex Sans',sans-serif;color:#fff;cursor:pointer">Verify chain</button>
+      </div>
+    </header>
+
+    <section style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+      <div class="card" style="grid-column:span 2;padding:24px;display:flex;flex-wrap:wrap;align-items:center;gap:22px;background:#F2FBF6;border-color:#BFE7D1">
+        <div style="width:64px;height:64px;border-radius:50%;background:#12A26B;display:flex;align-items:center;justify-content:center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></div>
+        <div style="flex:1 1 300px">
+          <div style="font:700 24px Archivo,sans-serif;color:#0B6B44">Chain intact</div>
+          <div style="font:14px/1.6 Archivo,sans-serif;color:#1F5A3F;margin-top:4px">601 rows checked · 500 parts + 101 operator labels. Every row's SHA-256 includes the previous row's hash, so any edit or deletion breaks the chain from that row on.</div>
+        </div>
+      </div>
+      <div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px;border-color:#F5B5B5">
+        <div class="lbl" style="color:#8F1D1D">Tamper demo</div>
+        <p style="margin:0;font:13px/1.6 Archivo,sans-serif;color:#3A4254">Changes one score on a copy of the ledger, then re-verifies. The check names the exact row that was edited.</p>
+        <button type="button" style="padding:12px;border-radius:8px;border:1px solid #E03131;background:#fff;color:#C92A2A;font:600 14px 'IBM Plex Sans',sans-serif;cursor:pointer">Edit L47-0103 on a copy</button>
+        <div style="padding:10px 12px;border-radius:8px;background:#FDECEC;font:600 13px Archivo,sans-serif;color:#8F1D1D">Result: chain broken at parts row L47-0103</div>
+      </div>
+    </section>
+
+    <section class="card" style="overflow:hidden">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:18px 20px">
+        <div class="lbl">Parts · Lot L47</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" style="padding:7px 12px;border-radius:999px;border:0;background:#1C2340;color:#fff;font:600 12px 'IBM Plex Sans',sans-serif;cursor:pointer">All</button>
+          <button type="button" style="padding:7px 12px;border-radius:999px;border:1px solid #D5DAE3;background:#fff;font:600 12px 'IBM Plex Sans',sans-serif;cursor:pointer">Rejects</button>
+          <button type="button" style="padding:7px 12px;border-radius:999px;border:1px solid #D5DAE3;background:#fff;font:600 12px 'IBM Plex Sans',sans-serif;cursor:pointer">Drift window</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;min-width:900px">
+        <thead><tr><th>Part</th><th>Time</th><th>Score</th><th>Verdict</th><th>Label</th><th>Vibration</th><th>Image hash</th><th>Row hash</th></tr></thead>
+        <tbody>
+          <tr><td style="font-weight:600">L47-0008</td><td>14:38</td><td>[score]</td><td><span class="pill" style="background:#E6F7EF;color:#0B6B44">PASS</span></td><td style="color:#4E5767;font-family:Archivo,sans-serif">—</td><td style="color:#B25E00;font-weight:600">onset</td><td style="font-family:monospace;color:#4E5767">[sha256]</td><td style="font-family:monospace;color:#4E5767">[sha256]</td></tr>
+          <tr><td style="font-weight:600">L47-0063</td><td>15:06</td><td>[score]</td><td><span class="pill" style="background:#E6F7EF;color:#0B6B44">PASS</span></td><td style="color:#4E5767;font-family:Archivo,sans-serif">—</td><td>high</td><td style="font-family:monospace;color:#4E5767">[sha256]</td><td style="font-family:monospace;color:#4E5767">[sha256]</td></tr>
+          <tr style="background:#FFF8F8"><td style="font-weight:600">L47-0103</td><td>15:26</td><td>[score]</td><td><span class="pill" style="background:#FDECEC;color:#C92A2A">REJECT</span></td><td><span class="pill" style="background:#FDECEC;color:#8F1D1D">real defect</span></td><td>high</td><td style="font-family:monospace;color:#4E5767">[sha256]</td><td style="font-family:monospace;color:#4E5767">[sha256]</td></tr>
+          <tr><td style="font-weight:600">[part]</td><td>[time]</td><td>[score]</td><td><span class="pill" style="background:#FDECEC;color:#C92A2A">REJECT</span></td><td><span class="pill" style="background:#EEF0F4;color:#3A4254">false alarm</span></td><td>high</td><td style="font-family:monospace;color:#4E5767">[sha256]</td><td style="font-family:monospace;color:#4E5767">[sha256]</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div style="padding:14px 20px;font:12px Archivo,sans-serif;color:#4E5767">Rows are append-only. Operator labels live in their own hash-chained table, so a later label never changes a part's record.</div>
+    </section>
+  </main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

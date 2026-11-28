@@ -1,0 +1,53 @@
+[server]
+# Serves ./static at app/static/ (self-hosted OFL fonts: the dashboard works fully offline).
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#3B3FD8"
+backgroundColor = "#EEF0F3"
+secondaryBackgroundColor = "#F8F9FB"
+textColor = "#1B2230"
+borderColor = "#E3E7EE"
+linkColor = "#3B3FD8"
+linkUnderline = false
+font = "IBM Plex Sans, sans-serif"
+headingFont = "Archivo, sans-serif"
+codeFont = "IBM Plex Mono, monospace"
+baseRadius = "8px"
+buttonRadius = "8px"
+showSidebarBorder = false
+dataframeHeaderBackgroundColor = "#F8F9FB"
+
+[theme.sidebar]
+backgroundColor = "#0D1220"
+secondaryBackgroundColor = "#151B2E"
+textColor = "#AEB6C8"
+primaryColor = "#7C83FF"
+borderColor = "#1C2340"
+
+[[theme.fontFaces]]
+family = "Archivo"
+url = "app/static/fonts/Archivo-Variable.ttf"
+weight = "100 900"
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/IBMPlexSans-Variable.ttf"
+weight = "100 700"
+
+[[theme.fontFaces]]
+family = "IBM Plex Mono"
+url = "app/static/fonts/IBMPlexMono-Medium.ttf"
+weight = 500
+
+[[theme.fontFaces]]
+family = "IBM Plex Mono"
+url = "app/static/fonts/IBMPlexMono-SemiBold.ttf"
+weight = 600

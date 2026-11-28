@@ -420,3 +420,191 @@ def investigate(complaint_text: str, use_agents: bool = False, llm=None) -> Inve
 def engine_plot(f: dict, path: Path) -> Path:
     from nirikshak.drift.plot import plot_drift
     return plot_drift(f["parts"], f["res"], path, reject_threshold=THRESHOLD)
+
+
+# --- dashboard helpers (read-only except sign_report) -----------------------------
+
+RECIPE_JSON = Path(__file__).parent / "inspect" / "recipes" / "screw.json"
+BENCH_SEEDS = ROOT / "bench" / "drift_seeds.csv"
+
+
+def recipe_info() -> dict:
+    """The station recipe as trained and measured (nirikshak/inspect/recipes/screw.json)."""
+    r = json.loads(RECIPE_JSON.read_text(encoding="utf-8"))
+    m = r.get("metrics", {})
+    parts = Path(r.get("checkpoint", "")).parts         # models/<Model>/MVTecAD/<recipe>/<version>/...
+    version = parts[parts.index(r["recipe"]) + 1] if r["recipe"] in parts[:-1] else None
+    return {"recipe": r["recipe"], "model": r["model"], "threshold": r["threshold"], "version": version,
+            "station_recipe": f"{r['recipe']}_{version}" if version else r["recipe"],
+            "image_auroc": m.get("image_auroc"), "pixel_auroc": m.get("pixel_auroc"),
+            "f1": m.get("f1"), "n_test": (m.get("n_good") or 0) + (m.get("n_defective") or 0)}
+
+
+def early_warning() -> dict | None:
+    """Drift-engine seed benchmark (bench/drift_seeds.csv): runs that alerted before the first real defect."""
+    if not BENCH_SEEDS.exists():
+        return None
+    b = pd.read_csv(BENCH_SEEDS)
+    return {"runs": len(b), "alerted_first": int(b["alert_before_first_defect"].sum()),
+            "median_warning_min": float(b["warning_min"].median()),
+            "false_alerts": int(b["false_alerts"].sum())}
+
+
+def defect_type(image_path: str | None) -> str | None:
+    """MVTec class of the replayed source image (its folder name), e.g. 'thread_side'."""
+    if not image_path:
+        return None
+    return Path(image_path).parent.name
+
+
+def load_image_paths() -> dict[str, str | None]:
+    """part_id -> image_path (the captured / replayed source image)."""
+    conn = _conn()
+    try:
+        return dict(conn.execute("SELECT part_id, image_path FROM parts"))
+    finally:
+        conn.close()
+
+
+def load_reports() -> pd.DataFrame:
+    """8D drafts with their complaint (newest first); json left out."""
+    conn = _conn()
+    try:
+        return pd.read_sql_query(
+            "SELECT r.report_id, r.complaint_id, r.pdf_path, r.signed_by, r.signed_at, c.lot_id, c.text, "
+            "c.ts AS complaint_ts, c.status FROM reports_8d r LEFT JOIN complaints c USING (complaint_id) "
+            "ORDER BY r.report_id DESC", conn)
+    finally:
+        conn.close()
+
+
+def sign_report(report_id: int, signed_by: str) -> VerifyResult:
+    """Human sign-off: verify the ledger, then write signed_by/signed_at on the 8D draft.
+
+    Refuses (ValueError) on an empty name, an unknown or already-signed report, or a broken chain.
+    """
+    name = (signed_by or "").strip()
+    if not name:
+        raise ValueError("A name is required to sign the 8D.")
+    v = verify_ledger()
+    if not v.ok:
+        raise ValueError(f"Ledger chain broken in {v.table} at {v.first_bad_part}; not signing.")
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT signed_by FROM reports_8d WHERE report_id = ?", (report_id,)).fetchone()
+        if row is None:
+            raise ValueError(f"No 8D report {report_id}.")
+        if row[0]:
+            raise ValueError(f"8D report {report_id} is already signed by {row[0]}.")
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        conn.execute("UPDATE reports_8d SET signed_by = ?, signed_at = ? WHERE report_id = ?",
+                     (name, now, report_id))
+        conn.execute("UPDATE complaints SET status = 'signed' WHERE complaint_id = "
+                     "(SELECT complaint_id FROM reports_8d WHERE report_id = ?)", (report_id,))
+    finally:
+        conn.close()
+    return v
+
+
+@dataclass
+class TamperResult:
+    part_id: str
+    old_score: float
+    new_score: float
+    result: VerifyResult
+
+
+def tamper_demo(part_id: str, delta: float = -0.2) -> TamperResult:
+    """Copy the ledger to a temp file, change one part's score there, run verify_chain on the copy.
+
+    The real ledger is only read (sqlite backup API), never written.
+    """
+    import tempfile
+    src = sqlite3.connect(f"file:{db_path()}?mode=ro", uri=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_path = Path(tmp) / "ledger_copy.db"
+        dst = sqlite3.connect(copy_path)
+        try:
+            src.backup(dst)
+        finally:
+            src.close()
+            dst.close()
+        conn = connect(copy_path)
+        try:
+            row = conn.execute("SELECT score FROM parts WHERE part_id = ?", (part_id,)).fetchone()
+            if row is None:
+                raise ValueError(f"Part {part_id} is not in the ledger.")
+            old = float(row[0])
+            new = round(max(0.0, old + delta), 4)
+            conn.execute("UPDATE parts SET score = ? WHERE part_id = ?", (new, part_id))
+            r = verify_chain(conn)
+        finally:
+            conn.close()
+    return TamperResult(part_id, old, new,
+                        VerifyResult(r.ok, r.rows_checked, r.bad_part_id, None, r.table, r.reason))
+
+
+def alert_summary(lot: str | None = None) -> dict | None:
+    """Ledger facts behind the first drift alert (of `lot`, or of any lot): timings, counts, defect types.
+
+    None if there is no alert. Every value is computed from the ledger and the alerts table.
+    """
+    conn = _conn()
+    try:
+        if lot is None:
+            row = conn.execute("SELECT lot_id FROM alerts ORDER BY ts LIMIT 1").fetchone()
+            if row is None:
+                return None
+            lot = row[0]
+        f = _facts(conn, lot)
+        if f is None:
+            return None
+        img = dict(conn.execute("SELECT part_id, image_path FROM parts WHERE lot_id = ?", (lot,)))
+    finally:
+        conn.close()
+    a, o, fr = f["alert"], f["onset"], f["first_reject"]
+    confirmed = [p for p in f["rejects"] if p["operator_label"] == "real_defect"]
+    types: dict[str, int] = {}
+    for p in confirmed:
+        t = defect_type(img.get(p["part_id"]) or f["image_paths"].get(p["part_id"]))
+        types[t] = types.get(t, 0) + 1
+    return {
+        "lot": lot, "alert_id": a["alert_id"], "alert_ts": a["ts"], "alert_part": f["alert_part"],
+        "window_start": a["window_start"], "window_end": a["window_end"],
+        "start_part": f["start_part"], "end_part": f["end_part"],
+        "leading_signal": a["leading_signal"],
+        "onset_ts": o["onset_ts"] if o else None, "onset_part": f["onset_part"],
+        "onset_baseline": o["baseline_mean"] if o else None, "corr": o["corr"] if o else None,
+        "onset_to_alert_min": _min_between(o["onset_ts"], a["ts"]) if o and o["onset_ts"] else None,
+        "first_reject_ts": fr["ts"] if fr else None, "first_reject_part": fr["part_id"] if fr else None,
+        "alert_to_reject_min": _min_between(a["ts"], fr["ts"]) if fr else None,
+        "n_window": len(f["window"]), "n_rejects": len(f["rejects"]), "n_suspects": len(f["suspects"]),
+        "n_confirmed": f["confirmed"], "n_false_alarms": f["false_alarms"],
+        "quiet_sensors": [s for s in engine.SENSORS if s != a["leading_signal"]],
+        "defect_types": dict(sorted(types.items(), key=lambda kv: -kv[1])),
+        "drift_limit": f["res"].threshold, "baseline_mean": f["res"].baseline_mean,
+    }
+
+
+def defect_classes() -> list[str]:
+    """Defect classes of the recipe's test set (screw_scores.csv), 'good' excluded."""
+    path = ROOT / json.loads(RECIPE_JSON.read_text(encoding="utf-8"))["scores_csv"]
+    if not path.exists():
+        return []
+    return sorted(set(pd.read_csv(path)["defect_type"]) - {"good"})
+
+
+def latest_report(lot: str | None = None) -> dict | None:
+    """Newest 8D draft (of `lot`), with its parsed JSON, or None."""
+    conn = _conn()
+    try:
+        sql = ("SELECT r.*, c.text, c.lot_id, c.status FROM reports_8d r LEFT JOIN complaints c "
+               "USING (complaint_id)" + (" WHERE c.lot_id = ?" if lot else "") + " ORDER BY r.report_id DESC LIMIT 1")
+        row = conn.execute(sql, (lot,) if lot else ()).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return None
+    d = dict(row)
+    d["report"] = json.loads(d.pop("json"))
+    return d

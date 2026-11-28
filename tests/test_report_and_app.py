@@ -134,28 +134,5 @@ def test_investigate_without_evidence(ledger, text, note):
 
 
 # --- app --------------------------------------------------------------------
-
-def _app():
-    from streamlit.testing.v1 import AppTest
-    return AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
-
-
-def test_app_flow(ledger):
-    at = _app()
-    assert not at.exception
-    {b.label: b for b in at.button}["Skip to end"].click().run()
-    assert any("Drift alert #1" in w.value for w in at.warning)
-    {b.label: b for b in at.button}["Verify ledger"].click().run()
-    assert "Chain intact" in at.success[0].value
-    {b.label: b for b in at.button}["Investigate"].click().run()
-    assert not at.exception
-    assert len(at.get("download_button")) == 1
-
-
-def test_app_shows_broken_chain(ledger):
-    connect(ledger).execute("UPDATE parts SET verdict = 'PASS' WHERE part_id = "
-                            "(SELECT part_id FROM parts WHERE verdict = 'REJECT' LIMIT 1)")
-    at = _app()
-    {b.label: b for b in at.button}["Verify ledger"].click().run()
-    assert not at.exception
-    assert "Chain broken in `parts`" in at.error[0].value
+# The dashboard is multi-page now; its tests (former test_app_flow / test_app_shows_broken_chain,
+# same assertions, one per page) live in tests/test_pages.py.
