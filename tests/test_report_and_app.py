@@ -11,6 +11,7 @@ from nirikshak.report.render import SECTIONS, check_pdf, render_8d_pdf, validate
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLE = ROOT / "nirikshak" / "report" / "samples" / "lot47_8d.json"
+COMPLAINT = "Lot 47: 3 screws with damaged threads"
 
 
 @pytest.fixture
@@ -55,7 +56,7 @@ def test_load_parts_is_ledger_in_chain_order(ledger):
     rows = conn.execute("SELECT part_id, row_hash FROM parts ORDER BY seq").fetchall()
     assert list(df["part_id"]) == [r[0] for r in rows]
     assert list(df["row_hash"]) == [r[1] for r in rows]
-    assert set(df.loc[df["verdict"] == "REJECT", "operator_label"]) == {"real_defect"}
+    assert set(df.loc[df["verdict"] == "REJECT", "operator_label"]) == {"real_defect", "false_alarm"}
     assert df.loc[df["verdict"] == "PASS", "operator_label"].isna().all()
     assert list(ds.load_parts(10)["part_id"]) == [r[0] for r in rows[:10]]
 
@@ -80,7 +81,7 @@ def test_verify_ledger_calls_verify_chain(ledger):
 # --- investigate: sample narrative, ledger facts ----------------------------
 
 def test_investigate_evidence_is_from_ledger(ledger):
-    inv = ds.investigate("Lot 47: 3 cracked parts")
+    inv = ds.investigate(COMPLAINT)
     assert inv.lot_id == "L47" and inv.report is not None
     rep, ev = inv.report, inv.report["evidence"]
     validate(rep)
@@ -97,6 +98,8 @@ def test_investigate_evidence_is_from_ledger(ledger):
     for c in ev["containment_list"] + ev["parts"]:
         assert (c["ts"], c["score"], c["verdict"]) == tuple(by_id[c["part_id"]][k] for k in ("ts", "score", "verdict"))
     assert {p["part_id"] for p in ev["parts"]} == {p for p in in_window if by_id[p]["verdict"] == "REJECT"}
+    for p in ev["parts"]:       # heatmap evidence is the ledger's heatmap_path for that part
+        assert Path(p["heatmap_path"]) == ROOT / by_id[p["part_id"]]["heatmap_path"]
     assert ev["ledger"]["chain_ok"]
     assert Path(ev["drift_chart_path"]).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
 
@@ -110,22 +113,25 @@ def test_investigate_evidence_is_from_ledger(ledger):
 
 
 def test_investigate_renders_pdf_and_records_draft(ledger):
-    inv = ds.investigate("Lot 47: 3 cracked parts")
+    inv = ds.investigate(COMPLAINT)
     res = check_pdf(inv.pdf_path)
     assert all(res["sections"].values()) and res["annex"]
-    assert res["images"] == 1               # drift chart; simulator has no heatmaps
+    heatmaps = inv.report["evidence"]["heatmap_paths"]
+    assert 0 < len(heatmaps) <= ds.MAX_HEATMAPS and len(set(heatmaps)) == len(heatmaps)
+    # drift chart + every heatmap present on disk (outputs/ is git-ignored, so may be absent)
+    assert res["images"] == 1 + sum(Path(h).exists() for h in heatmaps)
     conn = connect(ledger)
     c = dict(conn.execute("SELECT * FROM complaints").fetchone())
     r = dict(conn.execute("SELECT * FROM reports_8d").fetchone())
-    assert c["lot_id"] == "L47" and c["text"] == "Lot 47: 3 cracked parts"
+    assert c["lot_id"] == "L47" and c["text"] == COMPLAINT
     assert r["complaint_id"] == c["complaint_id"] and r["signed_by"] is None
     assert json.loads(r["json"])["evidence"]["drift_window"] == inv.report["evidence"]["drift_window"]
 
 
 @pytest.mark.parametrize("text, note", [
-    ("Lot 45: 2 cracked parts", "No drift alert for lot L45"),
+    ("Lot 45: 2 screws with damaged threads", "No drift alert for lot L45"),
     ("Lot 99: dents", "not in the ledger"),
-    ("cracked parts, no lot given", "Could not find a lot"),
+    ("damaged threads, no lot given", "Could not find a lot"),
 ])
 def test_investigate_without_evidence(ledger, text, note):
     inv = ds.investigate(text)

@@ -5,7 +5,7 @@ Plain statistics only (no LLM). Steps:
   2. Rolling mean of PASS scores over `window` parts. An alert is raised when the rolling mean
      stays above  baseline + k_sigma * std / sqrt(window)  for `persist` consecutive PASS parts.
   3. The drift window:
-       window_start = ramp change-point, least-squares hinge fit  score = mu + b*max(0, t - t0),
+       window_start = start of the forward-CUSUM run on standardised PASS scores containing the alert,
        window_end   = end of the backward-CUSUM run on standardised scores (the rolling mean lags).
   4. Leading signal: each sensor (vib_rms, current_a, temp_c) is tested for a change with a
      two-sided CUSUM against its own baseline; its onset is located with the same hinge fit.
@@ -44,6 +44,7 @@ class DriftConfig:
     cusum_h: float = 8.0        # CUSUM decision limit for sensor change detection
     lookback_min: float = 30.0  # how far before window_start to look for a leading sensor
     min_corr: float = 0.5       # |r| with score (inside the window) needed to call a sensor related
+    corr_bin_min: float = 5.0   # r is computed on non-overlapping bin means of this many minutes
     sensors: tuple[str, ...] = SENSORS
 
 
@@ -136,6 +137,19 @@ def _pearson(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.corrcoef(a, b)[0, 1])
 
 
+def _binned_pearson(ts: list[str], a: np.ndarray, b: np.ndarray, bin_min: float) -> float:
+    """Pearson r between per-bin means of a and b, bins = non-overlapping `bin_min`-minute slots.
+
+    Each part's score comes from one image, so per-part r is dominated by image-to-image noise;
+    bin means compare the trends. Non-overlapping bins avoid the inflated r of rolling means.
+    """
+    if len(ts) < 3:
+        return float("nan")
+    bins = (_tmin(ts) // bin_min).astype(int)
+    keys = np.unique(bins)
+    return _pearson(np.array([a[bins == k].mean() for k in keys]), np.array([b[bins == k].mean() for k in keys]))
+
+
 # ---------------------------------------------------------------- core
 
 def _excursions(roll: np.ndarray, thr: float, persist: int) -> list[tuple[int, int]]:
@@ -156,12 +170,15 @@ def _excursions(roll: np.ndarray, thr: float, persist: int) -> list[tuple[int, i
 
 
 def _sensor_onset(parts: list[dict], sensor: str, cfg: DriftConfig, t_from: str, t_to: str,
-                  w_start: str, w_end: str) -> dict:
+                  w_start: str, w_end: str, fit_to: str | None = None) -> dict:
     """Has this sensor changed inside [t_from, t_to], when, and does it track the score?
 
     Change test: two-sided CUSUM against the sensor's own baseline (first `baseline_n` parts).
-    Onset: hinge fit over [t_from, t_to]. Correlation: Pearson r with score over [w_start, w_end].
+    Onset: hinge fit over [t_from, fit_to] (default t_to). Fitting only up to the alert keeps
+    the post-fix recovery at the end of the window from dragging the fitted onset earlier.
+    Correlation: Pearson r with score over [w_start, w_end], on `corr_bin_min`-minute bin means.
     """
+    fit_to = fit_to or t_to
     vals = np.array([np.nan if p[sensor] is None else p[sensor] for p in parts], dtype=float)
     ts = [p["ts"] for p in parts]
     base = vals[: cfg.baseline_n]
@@ -170,7 +187,8 @@ def _sensor_onset(parts: list[dict], sensor: str, cfg: DriftConfig, t_from: str,
     z = np.nan_to_num((vals - mu) / sd)
     in_range = np.array([t_from <= t <= t_to for t in ts])
     in_win = np.array([w_start <= t <= w_end for t in ts]) & ~np.isnan(vals)
-    corr = _pearson(vals[in_win], np.array([p["score"] for p in parts])[in_win])
+    corr = _binned_pearson([t for t, w in zip(ts, in_win) if w], vals[in_win],
+                           np.array([p["score"] for p in parts])[in_win], cfg.corr_bin_min)
     out = {"sensor": sensor, "direction": None, "onset_ts": None, "detect_ts": None,
            "baseline_mean": mu, "baseline_sd": sd, "corr": corr}
     best_detect = None
@@ -181,7 +199,7 @@ def _sensor_onset(parts: list[dict], sensor: str, cfg: DriftConfig, t_from: str,
     if best_detect is None:
         return out
     direction, hit, sign = best_detect
-    seg = np.where(in_range & ~np.isnan(vals))[0]
+    seg = np.where(in_range & ~np.isnan(vals) & np.array([t <= fit_to for t in ts]))[0]
     seg_ts = [ts[i] for i in seg]
     onset = seg[hinge_onset(_tmin(seg_ts), sign * vals[seg], sign * mu)]
     out.update(direction=direction, onset_ts=ts[onset], detect_ts=ts[hit])
@@ -195,8 +213,7 @@ def detect_drift(parts: list[dict], cfg: DriftConfig = DriftConfig()) -> DriftRe
         raise ValueError(f"need at least {cfg.baseline_n + cfg.window} PASS parts, got {len(pass_rows)}")
     scores = np.array([p["score"] for p in pass_rows], dtype=float)
     pts = [p["ts"] for p in pass_rows]
-    tmin = _tmin(pts)
-    mu = float(np.mean(scores[: cfg.baseline_n]))
+    mu =float(np.mean(scores[: cfg.baseline_n]))
     sd = float(np.std(scores[: cfg.baseline_n], ddof=1))
     thr = mu + cfg.k_sigma * sd / math.sqrt(cfg.window)
     roll = rolling_mean(scores, cfg.window)
@@ -215,14 +232,11 @@ def detect_drift(parts: list[dict], cfg: DriftConfig = DriftConfig()) -> DriftRe
             end_i = alert_i
             while end_i + 1 < len(scores) and s_bwd[end_i + 1] > 0:
                 end_i += 1
-        # --- start of the drift window: hinge fit from well before the CUSUM change-point
-        # (all parts, not just PASS: dropping the REJECTs would flatten the top of the ramp)
-        rough = changepoint_before(s_fwd, alert_i)
-        seg_from = pts[int(np.searchsorted(tmin, tmin[rough] - cfg.lookback_min))]
-        seg = [p for p in parts if seg_from <= p["ts"] <= pts[end_i]]
-        k = hinge_onset(_tmin([p["ts"] for p in seg]), np.array([p["score"] for p in seg]), mu)
-        w_start = min(seg[k]["ts"], pts[alert_i])
-        start_i = int(np.searchsorted(pts, w_start))
+        # --- start of the drift window: start of the forward-CUSUM run on PASS scores that
+        # contains the alert. (A hinge fit over the whole window was 6-31 min early on real
+        # model scores: false rejects, a plateau and defect scores bend the fitted ramp.)
+        start_i = changepoint_before(s_fwd, alert_i)
+        w_start = pts[start_i]
         a_ts = pts[alert_i]
         # end_i indexes PASS parts; REJECTs right after the last elevated PASS belong to the window too,
         # so extend it to the last part (of any verdict) before the next PASS part.
@@ -247,7 +261,7 @@ def detect_drift(parts: list[dict], cfg: DriftConfig = DriftConfig()) -> DriftRe
         look_from = min((p["ts"] for p in parts
                          if (t_ws - datetime.fromisoformat(p["ts"])).total_seconds() / 60 <= cfg.lookback_min),
                         default=parts[0]["ts"])
-        sens = [_sensor_onset(parts, s, cfg, look_from, w_end, w_start, w_end) for s in cfg.sensors]
+        sens = [_sensor_onset(parts, s, cfg, look_from, w_end, w_start, w_end, fit_to=a_ts) for s in cfg.sensors]
         for o in sens:
             o["alert_ts"] = a_ts
             o["related"] = bool(o["onset_ts"]) and abs(o["corr"]) >= cfg.min_corr
@@ -319,7 +333,10 @@ def main() -> None:
         print("no drift detected")
     if args.png:
         from nirikshak.drift.plot import plot_drift
-        print("chart:", plot_drift(load_parts(conn), res, args.png))
+        from nirikshak.inspect.recipe import load_recipe
+        recipes = [r[0] for r in conn.execute("SELECT DISTINCT recipe FROM parts")]
+        reject_thr = load_recipe(recipes[0])["threshold"] if len(recipes) == 1 else None
+        print("chart:", plot_drift(load_parts(conn), res, args.png, reject_threshold=reject_thr))
 
 
 if __name__ == "__main__":

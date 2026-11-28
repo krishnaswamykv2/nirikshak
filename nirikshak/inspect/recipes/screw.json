@@ -1,0 +1,22 @@
+{
+  "recipe": "screw",
+  "model": "patchcore",
+  "checkpoint": "models/Patchcore/MVTecAD/screw/v1/weights/lightning/model.ckpt",
+  "threshold": 0.4995831847190857,
+  "threshold_rule": "F1-optimal on the MVTec AD test set; REJECT when score >= threshold",
+  "metrics": {
+    "image_auroc": 0.9672063947530232,
+    "f1": 0.9547325102880658,
+    "tp": 116,
+    "fp": 8,
+    "fn": 3,
+    "precision": 0.9354838709677419,
+    "recall": 0.9747899159663865,
+    "false_reject_rate_good": 0.1951219512195122,
+    "miss_rate_defective": 0.025210084033613446,
+    "n_good": 41,
+    "n_defective": 119
+  },
+  "scores_csv": "nirikshak/inspect/recipes/screw_scores.csv",
+  "note": "Threshold tuned and measured on the same test images: rates are optimistic."
+}

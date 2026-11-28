@@ -142,7 +142,7 @@ with col_l:
 
 with col_c:
     st.subheader("Customer complaint")
-    text = st.text_area("Complaint text", "Lot 47: 3 cracked parts", height=80)
+    text = st.text_area("Complaint text", "Lot 47: 3 screws with damaged threads", height=80)
     if st.button("Investigate", type="primary", disabled=not text.strip()):
         with st.spinner("Tracing lot, finding drift window, drafting 8D..."):
             ss.investigation = ds.investigate(text)

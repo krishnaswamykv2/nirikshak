@@ -37,11 +37,13 @@ from nirikshak.simulate.shift import SimConfig, simulate_shift
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLE_8D = Path(__file__).parent / "report" / "samples" / "lot47_8d.json"
 
-# Reject threshold of the inspection station. Not stored in the ledger; today it
-# is the simulator's threshold (verdict = REJECT when score >= threshold).
+# Reject threshold of the inspection station: the recipe's F1-optimal threshold
+# (verdict = REJECT when score >= threshold), as used by the simulator.
 THRESHOLD = SimConfig().threshold
-DATA_NOTE = ("Simulated shift: anomaly scores and sensor readings are synthetic (the anomaly model is "
-             "not trained yet). Ledger, drift engine and hash-chain checks are real.")
+DATA_NOTE = ("Simulated shift replaying real PatchCore results on MVTec AD screw test images (scores, image "
+             "hashes, heatmaps). Sensor readings and the drift scenario are synthetic. Ledger, drift engine "
+             "and hash-chain checks are real.")
+MAX_HEATMAPS = 6    # heatmaps shown in the 8D (confirmed real_defect rejects first)
 
 
 # --- connection -------------------------------------------------------------
@@ -211,11 +213,16 @@ def _facts(conn: sqlite3.Connection, lot: str) -> dict | None:
         "SELECT DISTINCT shift FROM parts WHERE ts BETWEEN ? AND ? ORDER BY shift", (ws, we))]
     rejects = [p for p in win if p["verdict"] == "REJECT"]
     suspects = [p for p in win if p["verdict"] == "PASS"]
-    all_rejects = [p for p in parts if p["verdict"] == "REJECT"]
-    first_reject = min(all_rejects, key=lambda p: p["ts"]) if all_rejects else None
+    # The station false-rejects some good parts all shift long, so "first reject" of the
+    # drift means the first REJECT in the window that the operator confirmed as a real defect.
+    confirmed_rej = [p for p in rejects if p["operator_label"] == "real_defect"]
+    first_reject = min(confirmed_rej, key=lambda p: p["ts"]) if confirmed_rej else None
+    heatmaps = {r[0]: r[1] for r in conn.execute(
+        "SELECT part_id, heatmap_path FROM parts WHERE ts BETWEEN ? AND ?", (ws, we))}
     return {
         "lot": lot, "alert": alert, "eng_alert": eng_alert, "onset": onset, "res": res, "parts": parts,
         "window": win, "rejects": rejects, "suspects": suspects, "first_reject": first_reject,
+        "heatmaps": heatmaps,
         "lot_size": lot_rows[0], "recipe": lot_rows[1], "shifts": win_shifts,
         "start_part": win[0]["part_id"], "end_part": win[-1]["part_id"],
         "alert_part": _part_at(parts, alert["ts"])["part_id"],
@@ -284,17 +291,18 @@ def _fill_report(template: dict, f: dict, complaint: dict, chart: Path, ledger: 
         sensor_txt = "No sensor changed before the score drift."
     quiet = [s for s in engine.SENSORS if s != sig]
     fr = f["first_reject"]
-    reject_txt = f" The first station reject came at {_hhmm(fr['ts'])} ({fr['part_id']})." if fr else ""
+    reject_txt = (f" The first confirmed real-defect reject came at {_hhmm(fr['ts'])} ({fr['part_id']})."
+                  if fr else "")
     d4["statement"] = (
         f"Ledger evidence: {sensor_txt} {', '.join(quiet)} showed no related change. The PASS-score rolling "
         f"mean crossed the drift limit {f['res'].threshold:.3f} at {_hhmm(a['ts'])} ({f['alert_part']})."
         f"{reject_txt} Hypothesis to be confirmed by the team: fixture clamp wear increased vibration and "
-        f"stressed the parts.")
+        f"damaged the threads.")
     d4["leading_signal"] = sig
     if fr:
         gap = _min_between(a["ts"], fr["ts"])
         when = f"{gap:.1f} min before" if gap >= 0 else f"{-gap:.1f} min after"
-        d4["escape_point"] = (f"The drift alert at {_hhmm(a['ts'])} came {when} the first reject "
+        d4["escape_point"] = (f"The drift alert at {_hhmm(a['ts'])} came {when} the first confirmed reject "
                               f"({_hhmm(fr['ts'])}), but no hold rule tied alerts to dispatch.")
     d4["evidence"] = ["drift_chart", *([f["onset_part"]] if f["onset_part"] else []), f["alert_part"],
                       *([fr["part_id"]] if fr else [])]
@@ -312,9 +320,17 @@ def _fill_report(template: dict, f: dict, complaint: dict, chart: Path, ledger: 
                     "action": "Quarantine + 100% re-inspect"} for p in f["suspects"]]
     containment += [{**_row(p), "reason": "Rejected at station", "action": "Red bin, scrap after analysis"}
                     for p in f["rejects"]]
+    def _heatmap(p):
+        h = f["heatmaps"].get(p["part_id"])
+        return str(ROOT / h) if h else None
+
+    # Distinct heatmaps, confirmed real defects first. (Simulated parts replay test images with
+    # replacement, so two parts can share one image and heatmap.)
+    shown = list(dict.fromkeys(h for h in map(_heatmap, sorted(
+        f["rejects"], key=lambda p: (p["operator_label"] != "real_defect", p["ts"]))) if h))[:MAX_HEATMAPS]
     rep["evidence"] = {
         "lot_id": lot,
-        "parts": [{**_row(p), "vib_rms": p["vib_rms"], "heatmap_path": None} for p in f["rejects"]],
+        "parts": [{**_row(p), "vib_rms": p["vib_rms"], "heatmap_path": _heatmap(p)} for p in f["rejects"]],
         "drift_window": {"start": ws, "end": we, "start_part": f["start_part"], "end_part": f["end_part"],
                          "alert_id": a["alert_id"], "alert_ts": a["ts"], "alert_part": f["alert_part"],
                          "leading_signal": sig,
@@ -323,7 +339,7 @@ def _fill_report(template: dict, f: dict, complaint: dict, chart: Path, ledger: 
                          "corr": round(o["corr"], 3) if o else None,
                          "description": a["description"]},
         "drift_chart_path": str(chart),
-        "heatmap_paths": [],     # the simulator has no images yet
+        "heatmap_paths": shown,
         "containment_list": containment,
         "ledger": {"rows_checked": ledger.rows_checked, "chain_ok": ledger.ok, "head_hash": ledger.head_hash},
     }

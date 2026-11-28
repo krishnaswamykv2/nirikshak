@@ -10,7 +10,7 @@ evidence, warns before defects start, and turns an OEM complaint into an evidenc
 ## The demo story (everything we build serves this)
 1. A simulated shift runs: parts are inspected, verdicts and scores go into the ledger.
 2. The process slowly drifts; the drift engine alerts before rejects start.
-3. An OEM complaint arrives: "Lot 47: 3 cracked parts".
+3. An OEM complaint arrives: "Lot 47: 3 screws with damaged threads" (MVTec screw has no crack class).
 4. Click Investigate: agents trace the lot, find the drift window and leading sensor signal,
    list parts to quarantine, and produce a D1–D8 8D report as a PDF.
 5. `verify_chain()` proves the evidence was not edited.
@@ -68,6 +68,7 @@ Table `parts`:
 | ts | TEXT | ISO timestamp |
 | shift | TEXT | A, B or C |
 | image_sha256 | TEXT | hash of captured image |
+| image_path | TEXT | captured (or, in simulation, replayed source) image file |
 | score | REAL | anomaly score |
 | verdict | TEXT | PASS or REJECT |
 | heatmap_path | TEXT | saved heatmap image |

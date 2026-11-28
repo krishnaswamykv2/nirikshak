@@ -35,7 +35,7 @@ def _style(ax):
     ax.set_axisbelow(True)
 
 
-def plot_drift(parts: list[dict], res: DriftResult, out_path: str | Path, reject_threshold: float | None = 0.55,
+def plot_drift(parts: list[dict], res: DriftResult, out_path: str | Path, reject_threshold: float | None = None,
                window: int = 20) -> Path:
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
