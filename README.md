@@ -16,7 +16,7 @@ pip install -r requirements.txt            # PyTorch: see the comment in require
 python -m nirikshak.simulate.shift --db outputs/ledger.db --fresh
 python -m nirikshak.drift.engine --db outputs/ledger.db
 
-# 2. Dashboard (live shift, drift alert, verify ledger, Investigate -> 8D PDF)
+# 2. Dashboard: Overview, Live inspection, Drift & sensors, Complaints & 8D, Evidence ledger
 streamlit run app.py
 
 # 3. Agents CLI: complaint -> 8D PDF, with per-step timings
@@ -63,3 +63,9 @@ The image AUROC and the reject threshold are measured on the same MVTec test set
 MVTec AD is licensed **CC BY-NC-SA 4.0** (non-commercial). The dataset is not in this repo (`data/` is
 git-ignored). Heatmaps and scores derived from it are for this non-commercial prototype only. The past 8D reports
 in `nirikshak/agents/kb/past_8d/` are synthetic.
+
+## Font licence
+
+The dashboard self-hosts its fonts in `static/fonts/` (served by Streamlit static serving, so the app needs no
+network): Archivo and IBM Plex Sans / IBM Plex Mono, all under the **SIL Open Font License 1.1**. The licence texts
+are in `static/fonts/OFL-Archivo.txt` and `static/fonts/OFL-IBMPlex.txt`.

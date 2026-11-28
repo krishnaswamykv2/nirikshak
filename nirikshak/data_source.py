@@ -594,13 +594,14 @@ def defect_classes() -> list[str]:
     return sorted(set(pd.read_csv(path)["defect_type"]) - {"good"})
 
 
-def latest_report(lot: str | None = None) -> dict | None:
-    """Newest 8D draft (of `lot`), with its parsed JSON, or None."""
+_REPORT_SQL = ("SELECT r.*, c.text, c.lot_id, c.status FROM reports_8d r LEFT JOIN complaints c "
+               "USING (complaint_id)")
+
+
+def _report_row(sql: str, params: tuple) -> dict | None:
     conn = _conn()
     try:
-        sql = ("SELECT r.*, c.text, c.lot_id, c.status FROM reports_8d r LEFT JOIN complaints c "
-               "USING (complaint_id)" + (" WHERE c.lot_id = ?" if lot else "") + " ORDER BY r.report_id DESC LIMIT 1")
-        row = conn.execute(sql, (lot,) if lot else ()).fetchone()
+        row = conn.execute(_REPORT_SQL + sql, params).fetchone()
     finally:
         conn.close()
     if row is None:
@@ -608,6 +609,18 @@ def latest_report(lot: str | None = None) -> dict | None:
     d = dict(row)
     d["report"] = json.loads(d.pop("json"))
     return d
+
+
+def get_report(report_id: int) -> dict | None:
+    """One 8D draft by report_id, with its parsed JSON and sign-off fields."""
+    return _report_row(" WHERE r.report_id = ?", (report_id,))
+
+
+def latest_report(lot: str | None = None) -> dict | None:
+    """Newest 8D draft (of `lot`), with its parsed JSON, or None."""
+    return _report_row((" WHERE c.lot_id = ?" if lot else "") + " ORDER BY r.report_id DESC LIMIT 1",
+                       (lot,) if lot else ())
+
 
 
 def sensor_baselines() -> dict[str, tuple[float, float]]:
