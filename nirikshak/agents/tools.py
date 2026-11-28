@@ -56,6 +56,20 @@ def facts_brief(f: dict, defect: str, quantity: int | None) -> dict:
     return b
 
 
+def why_step1(b: dict) -> str:
+    """5-Why step 1, from the ledger: what the defective parts have in common (no LLM)."""
+    seen = b.get("defect_types_seen") or {}
+    types = ", ".join(f"{k} x{v}" for k, v in seen.items()) or "the confirmed defects"
+    sig = b.get("leading_signal")
+    if sig and sig != "none" and b.get("correlation_r") is not None:
+        quiet = " and ".join(b.get("quiet_sensors") or [])
+        return (f"Why were threads damaged ({types})? Because the parts were made in the drift window, while "
+                f"{sig} was above its baseline {b['leading_signal_baseline']:.2f} and moved with the anomaly "
+                f"score (r={b['correlation_r']:.2f}); {quiet} did not change.")
+    return (f"Why were threads damaged ({types})? Because the parts were made in the drift window; "
+            f"no machine sensor changed with the anomaly score.")
+
+
 def timing_sentence(b: dict) -> str:
     """The order of events with times and gaps, written from the ledger (never by the LLM)."""
     sig, onset, fr = b.get("leading_signal"), b.get("leading_signal_onset"), b.get("first_confirmed_reject_time")
@@ -139,6 +153,10 @@ def prompt_facts(brief: dict) -> str:
         onset,
         "first confirmed reject = first station reject labelled real_defect by the operator",
         "drift window = the period when anomaly scores of passed parts drifted upward",
+        f"r is the correlation between {sig} and the anomaly score, not a score of {sig}",
+        "the missing hold rule explains why parts in the drift window were not held after the alert, "
+        "not why the alert happened",
+        "describe the machine (fixture, clamp, tooling) as the vibration source, not the part",
     ]
     unknown = ["We do NOT know when the parts reached the customer, or how many shipped. "
                "Do not state or estimate it."]

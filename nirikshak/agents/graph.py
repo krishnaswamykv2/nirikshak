@@ -117,11 +117,12 @@ def merge(rep: dict, rc: dict | None, rp: dict | None, cases: list[dict], wb_rc:
             d4["statement"] += (f" Similar past case: {case['id']} ({case.get('root_cause_category')}). "
                                 f"Agent confidence: {rc['confidence']}.")
             d4["evidence"] = [*d4["evidence"], case["id"]]
-        d4["five_why"] = rc["five_why"]
+        d4["five_why"] = [tools.why_step1(brief), *rc["why_steps_2_to_5"]] if brief else rc["why_steps_2_to_5"]
         # Times, gaps and the order of events are Python's; the LLM only says why it escaped.
         d4["escape_point"] = f"{tools.timing_sentence(brief)} {rc['escape_reason']}" if brief else rc["escape_reason"]
     rep["D2_problem"]["written_by"] = f"{wb_rp} (What row); summary and other rows from ledger facts"
-    rep["D4_root_cause"]["written_by"] = f"{wb_rc} (hypothesis, 5-Why, escape point); evidence from ledger"
+    rep["D4_root_cause"]["written_by"] = (f"{wb_rc} (hypothesis, 5-Why steps 2-5, escape reason); evidence, "
+                                          f"5-Why step 1 and event timing from ledger")
     for k in ("D5_corrective_action", "D6_implementation_validation", "D7_prevent_recurrence"):
         rep[k]["written_by"] = wb_rp + (" (summary); validation targets from ledger"
                                         if k.startswith("D6") else "")
@@ -189,11 +190,12 @@ def run_investigation(text: str, llm=None, replay_path: Path | None = None) -> R
         mode = "live" if (rc or rp) and not llm_error else None
 
         # Replay the recorded Gemma run for sections that have no live text (Ollama down / forced).
-        replay_used, replay_label = False, ""
+        replay_used, replay_label, replay_rejected = False, "", False
         if (replay_forced or llm_error) and rc is None and rp is None:
             with tm("replay"):
                 rec = load_replay(lot, replay_path)
                 if rec:
+                    replay_rejected = True                      # only reported if no section replays
                     replay_label = f"{rec['model']}, recorded {rec.get('recorded_at', '?')[:10]}"
                     wb = f"{rec['model']} ({REPLAY_NOTE}, {rec.get('recorded_at', '?')[:10]})"
                     for step, schema in (("root_cause", rc_schema), ("report", report.SCHEMA)):
@@ -245,8 +247,10 @@ def run_investigation(text: str, llm=None, replay_path: Path | None = None) -> R
         note = (f"Ollama not used ({'NIRIKSHAK_DEMO_REPLAY=1' if replay_forced else llm_error}); narrative "
                 f"{REPLAY_NOTE} ({replay_label}), merged with fresh ledger facts.")
     else:
-        note = (f"LLM narrative not available ({llm_error or 'guards rejected the LLM output'}); D-section "
-                f"narrative is the sample 8D template.")
+        why = llm_error or ("NIRIKSHAK_DEMO_REPLAY=1" if replay_forced else "guards rejected the LLM output")
+        if replay_rejected:
+            why += f"; the recorded Gemma run ({replay_label}) failed the current guards"
+        note = f"LLM narrative not available ({why}); D-section narrative is the sample 8D template."
     if fell and mode != "template":
         note += f" Template text used for {', '.join(fell)} (LLM fallback)."
     note += (f" Facts from the ledger and alert #{f['alert']['alert_id']} for {lot}. "

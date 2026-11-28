@@ -18,8 +18,8 @@ GOOD_RC = {
     "hypothesis": "Likely fixture clamp wear: a loose part vibrates during rolling and damages the thread. "
                   "vib_rms tracks the anomaly score with r=0.78 from its onset part L47-0008; current_a and "
                   "temp_c did not change. To be confirmed by maintenance.",
-    "five_why": ["Why damaged threads? Because rolling pressure was uneven.",
-                 "Why uneven? Because the part moved in the fixture.",
+    "why_steps_2_to_5": [
+                 "Why did vib_rms rise? Because the part moved in the fixture.",
                  "Why did it move? Because the clamp jaws were worn.",
                  "Why worn jaws not found? Because the PM has no wear check.",
                  "Why no check? Because vibration is not a monitored characteristic."],
@@ -81,7 +81,12 @@ def test_happy_path_llm_text_in_report_facts_from_ledger(ledger):
     assert res.mode == "live" and [c["step"] for c in llm.calls] == ["trace", "root_cause", "report"]
     assert [c["id"] for c in res.retrieved] == ["8D-2025-014"]
     d4 = rep["D4_root_cause"]
-    assert GOOD_RC["hypothesis"] in d4["statement"] and d4["five_why"] == GOOD_RC["five_why"]
+    assert GOOD_RC["hypothesis"] in d4["statement"]
+    assert d4["five_why"] == [tools.why_step1(res.brief), *GOOD_RC["why_steps_2_to_5"]]
+    assert d4["five_why"][0] == ("Why were threads damaged (thread_side x6, thread_top x3, manipulated_front x2)? "
+                                 "Because the parts were made in the drift window, while vib_rms was above its "
+                                 "baseline 1.80 and moved with the anomaly score (r=0.78); current_a and temp_c "
+                                 "did not change.")
     assert d4["statement"].startswith("Ledger evidence:")                # Python facts stay first
     assert "Similar past case: 8D-2025-014" in d4["statement"]
     # escape point: Python's ledger timing first, then the LLM's reason
@@ -112,7 +117,7 @@ def test_schema_is_passed_to_llm(ledger):
     llm = FakeLLM()
     graph.run_investigation(COMPLAINT, llm=llm)
     rc_schema = llm.calls[1]["schema"]
-    assert rc_schema["properties"]["five_why"]["minItems"] == 5
+    assert rc_schema["properties"]["why_steps_2_to_5"]["minItems"] == 4
     assert rc_schema["properties"]["similar_case_id"]["enum"] == ["8D-2025-014", "none"]
 
 
@@ -154,10 +159,10 @@ def test_unknown_part_id_rejected(ledger):
 
 
 def test_bad_json_and_schema_are_rejected(ledger):
-    short = {**GOOD_RC, "five_why": GOOD_RC["five_why"][:3]}
+    short = {**GOOD_RC, "why_steps_2_to_5": GOOD_RC["why_steps_2_to_5"][:3]}
     res = graph.run_investigation(COMPLAINT, llm=FakeLLM(root_cause=["{not json", short]))
     errs = [a["error"] for a in next(e for e in res.log if e["step"] == "root_cause")["attempts"]]
-    assert "not valid JSON" in errs[0] and "five_why" in errs[1]
+    assert "not valid JSON" in errs[0] and "why_steps_2_to_5" in errs[1]
 
 
 def test_ollama_error_falls_back_to_template(ledger):
@@ -328,6 +333,8 @@ def test_brief_has_defect_types_and_prompt_is_plain_english(ledger):
     assert "vibration onset = when vib_rms left its baseline" in text
     assert "first confirmed reject = first station reject labelled real_defect" in text
     assert "do NOT know when the parts reached the customer" in text
+    assert "r is the correlation between vib_rms and the anomaly score, not a score of vib_rms" in text
+    assert "not why the alert happened" in text and "not the part" in text
 
 
 def test_past_tokens_exclude_case_ids_and_method_name(ledger):
@@ -429,7 +436,7 @@ def test_timing_guard(text, ok):
     ({"what_is": "thread_side on L47-0063 and L47-0008"}, "not a confirmed real-defect reject"),
     ({"hypothesis": "vib_rms rose from the onset part L47-0008"}, None),
     ({"escape_reason": "The drift alert part L47-0063 was not acted on."}, None),
-    ({"five_why": ["Why? Because the first confirmed reject L47-0103 had thread damage."]}, None),
+    ({"why_steps_2_to_5": ["Why? Because the first confirmed reject L47-0103 had thread damage."]}, None),
     ({"hypothesis": "The drift alert came at L47-0008."}, "is the vibration onset part but is cited as the drift"),
     ({"escape_reason": "Part L47-0063 escaped."}, "without its role"),
     ({"hypothesis": "Reject L47-0050 shows damage."}, "is not the onset, drift alert or first confirmed reject"),

@@ -53,7 +53,7 @@ def _actions_text(c: dict) -> str:
 
 
 def messages(brief: dict, root_cause: dict | None, cases: list[dict]) -> list[dict]:
-    rc = (json.dumps({k: root_cause[k] for k in ("hypothesis", "five_why")}, indent=1)
+    rc = (json.dumps({k: root_cause[k] for k in ("hypothesis", "why_steps_2_to_5")}, indent=1)
           if root_cause else "(not available: base actions on the leading signal in FACTS)")
     past = "\n\n".join(_actions_text(c) for c in cases) or "(none)"
     user = (f"{prompt_facts(brief)}\n\nROOT CAUSE:\n{rc}\n\nPAST CASES:\n{past}\n\n"

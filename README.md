@@ -37,6 +37,14 @@ Without Ollama (hosted demo), or with `NIRIKSHAK_DEMO_REPLAY=1`, the narrative i
 run (`nirikshak/report/samples/lot47_8d_agents.json`). It is re-checked by the same guards and merged with fresh
 ledger facts.
 
+> **Current status (28 Nov 2026): the hosted demo shows the template narrative; live Gemma runs on the laptop.**
+> The recorded run in the repo predates the current guards and is rejected by them, so the hosted demo falls back
+> to the sample 8D text (all facts, times and part IDs still from the ledger, and the PDF says so). It was not
+> re-recorded because no recent live run was fully correct on review: with gemma3:4b and gemma4:e2b, every
+> section passed the guards, but each run had a reasoning error in the 5-Why chain (for example, attributing the
+> drift alert to vibration, or the missing PM check to the missing hold rule). Those are wording errors that the
+> number / ID / timing guards cannot catch, which is why a person reviews and signs every 8D.
+
 ## Measured results
 
 | What | Result | Source |
@@ -44,8 +52,9 @@ ledger facts.
 | PatchCore, MVTec AD screw: image AUROC | 0.967 (160 test images) | `nirikshak/inspect/recipes/screw.json` |
 | PatchCore, MVTec AD screw: pixel AUROC | 0.989 (ground-truth masks, test split) | `screw.json` → `pixel_auroc`, measured with `python -m nirikshak.inspect.evaluate` |
 | Drift engine, 10 simulator seeds | 10/10 seeds: one alert, raised before the first confirmed defect (16.5–22.5 min earlier, mean 19.5); leading signal vib_rms found in 10/10 (4.0–16.0 min before the score drift, mean 10.5); 0 false alerts on the 3 normal lots; hash chain verified 10/10 | `bench/drift_seeds.csv` |
-| Complaint → 8D PDF (Lot 47, gemma3:4b on RTX 4060 laptop) | 42.8 s total, current guards, no retries (trace 14.4, root cause 8.6, report 10.4, render 7.7) | `python -m nirikshak.agents.graph`, 28 Nov 2026 |
-| Same, earlier guard version, model already loaded, no retries | 23.8 s | same |
+| Complaint → 8D PDF (Lot 47, gemma3:4b on RTX 4060 laptop, current guards) | 59.7 s total, incl. one guard retry each in root cause and report (trace 14.0, root cause 16.3, report 19.5, render 7.9) | `python -m nirikshak.agents.graph`, 28 Nov 2026 |
+| Same with gemma4:e2b | 153.8 s total (first LLM call 111.4 s, incl. model load); no retries | same |
+| Same, gemma3:4b, earlier guard version, model already loaded, no retries | 23.8 s | same |
 
 The image AUROC and the reject threshold are measured on the same MVTec test set, so they are optimistic.
 

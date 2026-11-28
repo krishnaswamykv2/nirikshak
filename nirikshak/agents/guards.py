@@ -300,7 +300,7 @@ def timing_guard(obj: dict) -> None:
           "leave out clock times, minutes/hours/seconds and before/after/earlier/later.")
 
 
-D4_FIELDS = ("hypothesis", "five_why", "escape_reason")
+D4_FIELDS = ("hypothesis", "why_steps_2_to_5", "escape_reason")
 ROLE_RE = {
     "onset": re.compile(r"\bonset\b|left (?:its )?baseline|started rising|began rising", re.IGNORECASE),
     "alert": re.compile(r"\balert", re.IGNORECASE),

@@ -5,7 +5,7 @@ are in the brief (from the ledger); the LLM only explains them as a hypothesis.
 """
 from __future__ import annotations
 
-from nirikshak.agents.tools import prompt_facts
+from nirikshak.agents.tools import prompt_facts, why_step1
 
 SYSTEM = """You are a quality engineer at an auto-component supplier drafting section D4 (root cause) of an 8D report.
 Rules:
@@ -16,7 +16,7 @@ Rules:
 - Part IDs: in D4 you may cite only the part at vibration onset, the part at the drift alert and the first confirmed reject part, each next to its own role (e.g. "the drift alert part L47-0063"). Citing no part IDs is fine.
 - The cause is not proven. Write the hypothesis as something for the team to confirm, e.g. "likely ... ; to be confirmed by ...".
 - hypothesis: 2-3 sentences. Name the likely physical cause and how it produces the defect, name the leading signal and its correlation r with the anomaly score, and say that the other sensors did not change.
-- five_why: exactly 5 short steps, each "Why ...? Because ...", from the defect down to a system cause (a missing check or rule).
+- why_steps_2_to_5: the system writes 5-Why step 1 from the ledger (given below as STEP 1). Write exactly 4 more short steps, each "Why ...? Because ...", continuing from step 1 down to a system cause (a missing check or rule). Step 2 asks why the leading signal rose, and answers with the machine (fixture, clamp, tooling).
 - escape_reason: 1-2 sentences on WHY defective parts got past the plant's controls (for example: no rule linked the drift alert to holding the lot, passed parts in the drift window were not quarantined, damaged parts scored below the reject threshold). Do not say when parts reached the customer (NOT KNOWN).
 - similar_case_id: the id of the past case that matches best, or "none".
 Return JSON only."""
@@ -27,13 +27,13 @@ def schema(case_ids: list[str]) -> dict:
         "type": "object",
         "properties": {
             "hypothesis": {"type": "string", "minLength": 40, "maxLength": 700},
-            "five_why": {"type": "array", "minItems": 5, "maxItems": 5,
+            "why_steps_2_to_5": {"type": "array", "minItems": 4, "maxItems": 4,
                          "items": {"type": "string", "minLength": 10, "maxLength": 300}},
             "escape_reason": {"type": "string", "minLength": 20, "maxLength": 500},
             "similar_case_id": {"type": "string", "enum": [*case_ids, "none"]},
             "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
         },
-        "required": ["hypothesis", "five_why", "escape_reason", "similar_case_id", "confidence"],
+        "required": ["hypothesis", "why_steps_2_to_5", "escape_reason", "similar_case_id", "confidence"],
         "additionalProperties": False,
     }
 
@@ -45,5 +45,6 @@ def _case_text(c: dict) -> str:
 
 def messages(brief: dict, cases: list[dict]) -> list[dict]:
     past = "\n\n".join(_case_text(c) for c in cases) or "(no past case with this leading signal)"
-    user = f"{prompt_facts(brief)}\n\nPAST CASES:\n{past}\n\nWrite the D4 JSON."
+    user = (f"{prompt_facts(brief)}\n\nSTEP 1 (written by the system): {why_step1(brief)}\n\n"
+            f"PAST CASES:\n{past}\n\nWrite the D4 JSON.")
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
