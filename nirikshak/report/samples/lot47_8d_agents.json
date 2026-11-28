@@ -1,0 +1,1609 @@
+{
+  "report_id": "8D-L47-C0002",
+  "status": "DRAFT - awaiting human sign-off",
+  "generated_at": "2026-11-28T13:49:46+00:00",
+  "generated_by": "Nirikshak agents (facts: ledger, Python; narrative: gemma3:4b)",
+  "complaint": {
+    "complaint_id": "CMP-0002",
+    "ts": "2026-11-28T13:49:45+00:00",
+    "text": "Lot 47: 3 screws with damaged threads",
+    "customer": "OEM customer (sample)",
+    "part_name": "Machine screw, zinc plated",
+    "recipe": "screw",
+    "lot_id": "L47",
+    "lot_size": 125
+  },
+  "D1_team": {
+    "members": [
+      {
+        "name": "R. Iyer",
+        "role": "Team leader",
+        "function": "Quality Head"
+      },
+      {
+        "name": "S. Patil",
+        "role": "Process owner",
+        "function": "Production, Line 2"
+      },
+      {
+        "name": "A. Khan",
+        "role": "Maintenance",
+        "function": "Tooling & fixtures"
+      },
+      {
+        "name": "M. Das",
+        "role": "Customer interface",
+        "function": "Customer Quality"
+      },
+      {
+        "name": "Nirikshak",
+        "role": "Evidence & analysis",
+        "function": "AI quality engineer (draft only)"
+      }
+    ],
+    "evidence": []
+  },
+  "D2_problem": {
+    "summary": "Customer complaint: \"Lot 47: 3 screws with damaged threads\". The ledger holds a drift alert for lot L47 at 15:06 (L47-0063). The drift window 14:48-15:37 on 30 Nov 2026 (L47-0027 to L47-0125) contains 99 parts: 29 rejected at the station (11 confirmed real_defect, 18 false_alarm by operator) and 70 that passed and may have shipped. The complaint does not name part IDs, so every PASS part in the window is treated as suspect.",
+    "is_is_not": [
+      {
+        "q": "What",
+        "is": "damaged threads",
+        "is_not": "thread geometry"
+      },
+      {
+        "q": "Where",
+        "is": "Lot L47, recipe screw",
+        "is_not": "Parts outside the drift window"
+      },
+      {
+        "q": "When",
+        "is": "30 Nov 2026, shift B, 14:48-15:37",
+        "is_not": "Before 14:48 or after 15:37"
+      },
+      {
+        "q": "How many",
+        "is": "29 station rejects; 70 PASS parts at risk",
+        "is_not": "Parts outside the drift window"
+      }
+    ],
+    "evidence": [
+      "L47-0049",
+      "L47-0050",
+      "L47-0053",
+      "L47-0054",
+      "L47-0058",
+      "L47-0060",
+      "L47-0061",
+      "L47-0064",
+      "L47-0065",
+      "L47-0067",
+      "L47-0070",
+      "L47-0082",
+      "L47-0095",
+      "L47-0096",
+      "L47-0097",
+      "L47-0099",
+      "L47-0102",
+      "L47-0103",
+      "L47-0107",
+      "L47-0108",
+      "L47-0111",
+      "L47-0116",
+      "L47-0117",
+      "L47-0118",
+      "L47-0120",
+      "L47-0121",
+      "L47-0122",
+      "L47-0124",
+      "L47-0125",
+      "2026-11-30T14:48:00",
+      "2026-11-30T15:37:00"
+    ],
+    "written_by": "gemma3:4b (What row); summary and other rows from ledger facts"
+  },
+  "D3_containment": {
+    "summary": "All 70 PASS parts inspected inside the drift window (14:48-15:37) are listed for quarantine and 100% re-inspection. The 29 parts rejected at the station are held in the red bin. Parts outside the window are not suspect on the ledger evidence.",
+    "actions": [
+      {
+        "action": "Quarantine 70 suspect parts (Annex A)",
+        "owner": "S. Patil",
+        "due": "2026-11-28"
+      },
+      {
+        "action": "Customer stock sort: lot L47, part IDs in Annex A",
+        "owner": "M. Das",
+        "due": "2026-11-29"
+      },
+      {
+        "action": "Hold dispatch of all Line 2 output pending D4",
+        "owner": "R. Iyer",
+        "due": "2026-11-28"
+      }
+    ],
+    "evidence": [
+      "Annex A containment list",
+      "L47-0027",
+      "L47-0125"
+    ]
+  },
+  "D4_root_cause": {
+    "statement": "Ledger evidence: vib_rms left its baseline (1.80) at 14:38 (L47-0008), 9.5 min before the anomaly-score drift began at 14:48; correlation with score inside the window r=0.78. current_a, temp_c showed no related change. The PASS-score rolling mean crossed the drift limit 0.463 at 15:06 (L47-0063). The first confirmed real-defect reject came at 15:26 (L47-0103). Hypothesis to be confirmed by the team: Likely a loose screw due to worn fixture clamp; evidenced by a leading signal of vib_rms onset at 14:38 with a lead time of 9.5 minutes and a correlation r of 0.78; quiet sensors (current_a, temp_c) did not change. Similar past case: 8D-2025-014 (machine - fixture wear). Agent confidence: low.",
+    "leading_signal": "vib_rms",
+    "five_why": [
+      "Why did the damaged threads occur? Because the screw was not properly secured during the thread-rolling process.",
+      "Why was the screw not properly secured? Because the fixture clamp on the machine was worn.",
+      "Why was the fixture clamp worn? Because there was no scheduled wear check for the clamp jaws.",
+      "Why was there no scheduled wear check? Because the maintenance schedule did not include a check for fixture clamp wear.",
+      "Why was fixture clamp wear not included in the maintenance schedule? Because the FMEA did not identify this as a critical failure mode."
+    ],
+    "escape_point": "The defective parts reached the customer within 20 minutes of the initial vibration alert (alert_time: 15:06, first_confirmed_reject_time: 15:26), indicating a delay between the onset of the problem and the detection of the defect. The initial alert was triggered by a change in the vib_rms signal, but the subsequent confirmed reject occurred 20 minutes later.",
+    "evidence": [
+      "drift_chart",
+      "L47-0008",
+      "L47-0063",
+      "L47-0103",
+      "8D-2025-014"
+    ],
+    "written_by": "gemma3:4b (hypothesis, 5-Why, escape point); evidence from ledger"
+  },
+  "D5_corrective_action": {
+    "actions": [
+      {
+        "action": "Replace the clamp jaw inserts on machine TR-2.",
+        "owner": "Maintenance",
+        "due": "2026-12-05"
+      },
+      {
+        "action": "Implement a vibration limit alarm on machine TR-2.",
+        "owner": "Maintenance",
+        "due": "2026-12-12"
+      }
+    ],
+    "evidence": [
+      "drift_chart"
+    ],
+    "written_by": "gemma3:4b"
+  },
+  "D6_implementation_validation": {
+    "summary": "The replacement of the worn clamp jaws and implementation of the vibration limit alarm will address the root cause of the loose screws. Validation will occur through monitoring the vibration signal and reject rates over three production runs, ensuring they remain within baseline levels.",
+    "validation": [
+      {
+        "check": "Rolling PASS score below drift limit",
+        "target": "< 0.463",
+        "result": "Pending"
+      },
+      {
+        "check": "vib_rms rolling mean",
+        "target": "~1.80",
+        "result": "Pending"
+      },
+      {
+        "check": "Zero thread damage in re-inspection of quarantined parts",
+        "target": "0 escapes",
+        "result": "Pending"
+      }
+    ],
+    "evidence": [],
+    "written_by": "gemma3:4b (summary); validation targets from ledger"
+  },
+  "D7_prevent_recurrence": {
+    "actions": [
+      {
+        "action": "Add a clamp jaw wear check to the weekly preventative maintenance (PM) checklist.",
+        "owner": "Process owner",
+        "due": "2026-12-08"
+      },
+      {
+        "action": "Update the Process Failure Mode and Effects Analysis (PFMEA) to include fixture clamp wear as a critical failure mode (occurrence rating 6).",
+        "owner": "Process owner",
+        "due": "2026-12-19"
+      },
+      {
+        "action": "Train operators on the importance of fixture clamp wear and the vibration monitoring system.",
+        "owner": "Team leader",
+        "due": "2026-12-12"
+      }
+    ],
+    "evidence": [],
+    "written_by": "gemma3:4b"
+  },
+  "D8_closure": {
+    "summary": "Closure pending validation results in D6 and human sign-off. Nothing is sent to the customer automatically.",
+    "signed_by": null,
+    "signed_at": null
+  },
+  "evidence": {
+    "lot_id": "L47",
+    "parts": [
+      {
+        "part_id": "L47-0049",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:59:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.444,
+        "heatmap_path": "outputs/screw/good_038.png"
+      },
+      {
+        "part_id": "L47-0050",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:59:30",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.459,
+        "heatmap_path": "outputs/screw/good_038.png"
+      },
+      {
+        "part_id": "L47-0053",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:01:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.291,
+        "heatmap_path": "outputs/screw/good_038.png"
+      },
+      {
+        "part_id": "L47-0054",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:01:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.413,
+        "heatmap_path": "outputs/screw/good_004.png"
+      },
+      {
+        "part_id": "L47-0058",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:03:30",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.308,
+        "heatmap_path": "outputs/screw/good_038.png"
+      },
+      {
+        "part_id": "L47-0060",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:04:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.609,
+        "heatmap_path": "outputs/screw/good_004.png"
+      },
+      {
+        "part_id": "L47-0061",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:05:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.406,
+        "heatmap_path": "outputs/screw/good_038.png"
+      },
+      {
+        "part_id": "L47-0064",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:06:30",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.565,
+        "heatmap_path": "outputs/screw/good_038.png"
+      },
+      {
+        "part_id": "L47-0065",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:07:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.603,
+        "heatmap_path": "outputs/screw/good_038.png"
+      },
+      {
+        "part_id": "L47-0067",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:08:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.684,
+        "heatmap_path": "outputs/screw/good_038.png"
+      },
+      {
+        "part_id": "L47-0070",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:09:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.683,
+        "heatmap_path": "outputs/screw/good_004.png"
+      },
+      {
+        "part_id": "L47-0082",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:15:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.8,
+        "heatmap_path": "outputs/screw/good_004.png"
+      },
+      {
+        "part_id": "L47-0095",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:22:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 3.024,
+        "heatmap_path": "outputs/screw/good_038.png"
+      },
+      {
+        "part_id": "L47-0096",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:22:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.918,
+        "heatmap_path": "outputs/screw/good_004.png"
+      },
+      {
+        "part_id": "L47-0097",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:23:00",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.903,
+        "heatmap_path": "outputs/screw/good_004.png"
+      },
+      {
+        "part_id": "L47-0099",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:24:00",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 3.124,
+        "heatmap_path": "outputs/screw/good_004.png"
+      },
+      {
+        "part_id": "L47-0102",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:25:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 3.161,
+        "heatmap_path": "outputs/screw/good_004.png"
+      },
+      {
+        "part_id": "L47-0103",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:26:00",
+        "score": 0.5646024346351624,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.167,
+        "heatmap_path": "outputs/screw/thread_side_008.png"
+      },
+      {
+        "part_id": "L47-0107",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:28:00",
+        "score": 0.8095642328262329,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.183,
+        "heatmap_path": "outputs/screw/thread_side_011.png"
+      },
+      {
+        "part_id": "L47-0108",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:28:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "vib_rms": 2.974,
+        "heatmap_path": "outputs/screw/good_004.png"
+      },
+      {
+        "part_id": "L47-0111",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:30:00",
+        "score": 0.7368816137313843,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.138,
+        "heatmap_path": "outputs/screw/thread_side_022.png"
+      },
+      {
+        "part_id": "L47-0116",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:32:30",
+        "score": 0.9412366151809692,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.209,
+        "heatmap_path": "outputs/screw/thread_top_004.png"
+      },
+      {
+        "part_id": "L47-0117",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:33:00",
+        "score": 0.9161262512207031,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.29,
+        "heatmap_path": "outputs/screw/thread_top_014.png"
+      },
+      {
+        "part_id": "L47-0118",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:33:30",
+        "score": 0.7368816137313843,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.412,
+        "heatmap_path": "outputs/screw/thread_side_022.png"
+      },
+      {
+        "part_id": "L47-0120",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:34:30",
+        "score": 0.8512320518493652,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.347,
+        "heatmap_path": "outputs/screw/manipulated_front_007.png"
+      },
+      {
+        "part_id": "L47-0121",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:35:00",
+        "score": 0.4995831847190857,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.383,
+        "heatmap_path": "outputs/screw/thread_side_010.png"
+      },
+      {
+        "part_id": "L47-0122",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:35:30",
+        "score": 0.9412366151809692,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.265,
+        "heatmap_path": "outputs/screw/thread_top_004.png"
+      },
+      {
+        "part_id": "L47-0124",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:36:30",
+        "score": 0.8512320518493652,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.498,
+        "heatmap_path": "outputs/screw/manipulated_front_007.png"
+      },
+      {
+        "part_id": "L47-0125",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:37:00",
+        "score": 0.6874049305915833,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "vib_rms": 3.514,
+        "heatmap_path": "outputs/screw/thread_side_019.png"
+      }
+    ],
+    "drift_window": {
+      "start": "2026-11-30T14:48:00",
+      "end": "2026-11-30T15:37:00",
+      "start_part": "L47-0027",
+      "end_part": "L47-0125",
+      "alert_id": 1,
+      "alert_ts": "2026-11-30T15:06:00",
+      "alert_part": "L47-0063",
+      "leading_signal": "vib_rms",
+      "leading_signal_ts": "2026-11-30T14:38:30",
+      "lead_min": 9.5,
+      "corr": 0.782,
+      "description": "PASS-score rolling mean (n=20) rose above 0.463 (baseline 0.419 +/- 0.048) at 2026-11-30T15:06:00. Drift window 2026-11-30T14:48:00 to 2026-11-30T15:37:00; 99 parts, 29 REJECT (11 confirmed real_defect, 18 false_alarm by operator). Leading signal vib_rms started rising at 2026-11-30T14:38:30, 9.5 min before the score drift (baseline 1.80); correlation with score in window r=0.78. No related change in: current_a, temp_c."
+    },
+    "drift_chart_path": "outputs/8D_L47_drift.png",
+    "heatmap_paths": [
+      "outputs/screw/thread_side_008.png",
+      "outputs/screw/thread_side_011.png",
+      "outputs/screw/thread_side_022.png",
+      "outputs/screw/thread_top_004.png",
+      "outputs/screw/thread_top_014.png",
+      "outputs/screw/manipulated_front_007.png"
+    ],
+    "containment_list": [
+      {
+        "part_id": "L47-0027",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:48:00",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0028",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:48:30",
+        "score": 0.463466614484787,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0029",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:49:00",
+        "score": 0.47415515780448914,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0030",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:49:30",
+        "score": 0.4255211055278778,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0031",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:50:00",
+        "score": 0.4147523045539856,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0032",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:50:30",
+        "score": 0.4658007025718689,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0033",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:51:00",
+        "score": 0.4255211055278778,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0034",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:51:30",
+        "score": 0.4174426198005676,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0035",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:52:00",
+        "score": 0.45918965339660645,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0036",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:52:30",
+        "score": 0.4270569086074829,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0037",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:53:00",
+        "score": 0.4255211055278778,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0038",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:53:30",
+        "score": 0.45918965339660645,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0039",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:54:00",
+        "score": 0.4257350564002991,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0040",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:54:30",
+        "score": 0.4741775393486023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0041",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:55:00",
+        "score": 0.4679499566555023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0042",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:55:30",
+        "score": 0.4741775393486023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0043",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:56:00",
+        "score": 0.4658007025718689,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0044",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:56:30",
+        "score": 0.463466614484787,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0045",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:57:00",
+        "score": 0.45918965339660645,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0046",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:57:30",
+        "score": 0.4854217767715454,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0047",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:58:00",
+        "score": 0.4805743098258972,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0048",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:58:30",
+        "score": 0.4679499566555023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0051",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:00:00",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0052",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:00:30",
+        "score": 0.4741775393486023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0055",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:02:00",
+        "score": 0.4741775393486023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0056",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:02:30",
+        "score": 0.4658007025718689,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0057",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:03:00",
+        "score": 0.4805743098258972,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0059",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:04:00",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0062",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:05:30",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0063",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:06:00",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0066",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:07:30",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0068",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:08:30",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0069",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:09:00",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0071",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:10:00",
+        "score": 0.4679499566555023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0072",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:10:30",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0073",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:11:00",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0074",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:11:30",
+        "score": 0.4805743098258972,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0075",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:12:00",
+        "score": 0.4679499566555023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0076",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:12:30",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0077",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:13:00",
+        "score": 0.4854217767715454,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0078",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:13:30",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0079",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:14:00",
+        "score": 0.4805743098258972,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0080",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:14:30",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0081",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:15:00",
+        "score": 0.4805743098258972,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0083",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:16:00",
+        "score": 0.4854217767715454,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0084",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:16:30",
+        "score": 0.47415515780448914,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0085",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:17:00",
+        "score": 0.4854217767715454,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0086",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:17:30",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0087",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:18:00",
+        "score": 0.4741775393486023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0088",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:18:30",
+        "score": 0.47415515780448914,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0089",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:19:00",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0090",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:19:30",
+        "score": 0.4658007025718689,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0091",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:20:00",
+        "score": 0.4741775393486023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0092",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:20:30",
+        "score": 0.4854217767715454,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0093",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:21:00",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0094",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:21:30",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0098",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:23:30",
+        "score": 0.47415515780448914,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0100",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:24:30",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0101",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:25:00",
+        "score": 0.49351388216018677,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0104",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:26:30",
+        "score": 0.4658007025718689,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0105",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:27:00",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0106",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:27:30",
+        "score": 0.4679499566555023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0109",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:29:00",
+        "score": 0.47415515780448914,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0110",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:29:30",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0112",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:30:30",
+        "score": 0.4679499566555023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0113",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:31:00",
+        "score": 0.47415515780448914,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0114",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:31:30",
+        "score": 0.4805743098258972,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0115",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:32:00",
+        "score": 0.4805743098258972,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0119",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:34:00",
+        "score": 0.49507948756217957,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0123",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:36:00",
+        "score": 0.4741775393486023,
+        "verdict": "PASS",
+        "operator_label": null,
+        "reason": "PASS inside drift window",
+        "action": "Quarantine + 100% re-inspect"
+      },
+      {
+        "part_id": "L47-0049",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:59:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0050",
+        "lot_id": "L47",
+        "ts": "2026-11-30T14:59:30",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0053",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:01:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0054",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:01:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0058",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:03:30",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0060",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:04:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0061",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:05:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0064",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:06:30",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0065",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:07:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0067",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:08:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0070",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:09:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0082",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:15:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0095",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:22:00",
+        "score": 0.5091880559921265,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0096",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:22:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0097",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:23:00",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0099",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:24:00",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0102",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:25:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0103",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:26:00",
+        "score": 0.5646024346351624,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0107",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:28:00",
+        "score": 0.8095642328262329,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0108",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:28:30",
+        "score": 0.5290396213531494,
+        "verdict": "REJECT",
+        "operator_label": "false_alarm",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0111",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:30:00",
+        "score": 0.7368816137313843,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0116",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:32:30",
+        "score": 0.9412366151809692,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0117",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:33:00",
+        "score": 0.9161262512207031,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0118",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:33:30",
+        "score": 0.7368816137313843,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0120",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:34:30",
+        "score": 0.8512320518493652,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0121",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:35:00",
+        "score": 0.4995831847190857,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0122",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:35:30",
+        "score": 0.9412366151809692,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0124",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:36:30",
+        "score": 0.8512320518493652,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      },
+      {
+        "part_id": "L47-0125",
+        "lot_id": "L47",
+        "ts": "2026-11-30T15:37:00",
+        "score": 0.6874049305915833,
+        "verdict": "REJECT",
+        "operator_label": "real_defect",
+        "reason": "Rejected at station",
+        "action": "Red bin, scrap after analysis"
+      }
+    ],
+    "ledger": {
+      "rows_checked": 601,
+      "chain_ok": true,
+      "head_hash": "a24d207c1a88e0b1b4bc1049aae595f0409dfb1a8aabc1287708bf27dd9ac39e"
+    }
+  },
+  "agents": {
+    "lot": "L47",
+    "mode": "live",
+    "model": "gemma3:4b",
+    "recorded_at": "2026-11-28T13:49:45+00:00",
+    "retrieved": [
+      "8D-2025-014"
+    ],
+    "trace": {
+      "lot_id": "L47",
+      "defect_description": "damaged threads",
+      "quantity": 3
+    },
+    "written_by": {
+      "D4": "gemma3:4b",
+      "D2_D5_D6_D7": "gemma3:4b"
+    },
+    "narrative": {
+      "root_cause": {
+        "hypothesis": "Likely a loose screw due to worn fixture clamp; evidenced by a leading signal of vib_rms onset at 14:38 with a lead time of 9.5 minutes and a correlation r of 0.78; quiet sensors (current_a, temp_c) did not change.",
+        "five_why": [
+          "Why did the damaged threads occur? Because the screw was not properly secured during the thread-rolling process.",
+          "Why was the screw not properly secured? Because the fixture clamp on the machine was worn.",
+          "Why was the fixture clamp worn? Because there was no scheduled wear check for the clamp jaws.",
+          "Why was there no scheduled wear check? Because the maintenance schedule did not include a check for fixture clamp wear.",
+          "Why was fixture clamp wear not included in the maintenance schedule? Because the FMEA did not identify this as a critical failure mode."
+        ],
+        "escape_point": "The defective parts reached the customer within 20 minutes of the initial vibration alert (alert_time: 15:06, first_confirmed_reject_time: 15:26), indicating a delay between the onset of the problem and the detection of the defect. The initial alert was triggered by a change in the vib_rms signal, but the subsequent confirmed reject occurred 20 minutes later.",
+        "similar_case_id": "8D-2025-014",
+        "confidence": "low"
+      },
+      "report": {
+        "what_is": "damaged threads",
+        "what_is_not": "thread geometry",
+        "d5_actions": [
+          {
+            "action": "Replace the clamp jaw inserts on machine TR-2.",
+            "owner": "Maintenance",
+            "due_days": 7
+          },
+          {
+            "action": "Implement a vibration limit alarm on machine TR-2.",
+            "owner": "Maintenance",
+            "due_days": 14
+          }
+        ],
+        "d6_summary": "The replacement of the worn clamp jaws and implementation of the vibration limit alarm will address the root cause of the loose screws. Validation will occur through monitoring the vibration signal and reject rates over three production runs, ensuring they remain within baseline levels.",
+        "d7_actions": [
+          {
+            "action": "Add a clamp jaw wear check to the weekly preventative maintenance (PM) checklist.",
+            "owner": "Process owner",
+            "due_days": 10
+          },
+          {
+            "action": "Update the Process Failure Mode and Effects Analysis (PFMEA) to include fixture clamp wear as a critical failure mode (occurrence rating 6).",
+            "owner": "Process owner",
+            "due_days": 21
+          },
+          {
+            "action": "Train operators on the importance of fixture clamp wear and the vibration monitoring system.",
+            "owner": "Team leader",
+            "due_days": 14
+          }
+        ]
+      }
+    },
+    "llm_error": null,
+    "timings_s": {
+      "facts": 0.01,
+      "trace": 5.09,
+      "retrieve": 0.0,
+      "root_cause": 7.16,
+      "report": 7.63,
+      "fill_merge": 0.7,
+      "render_store": 3.18,
+      "total": 23.78
+    }
+  }
+}

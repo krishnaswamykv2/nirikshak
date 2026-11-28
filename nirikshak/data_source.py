@@ -9,7 +9,8 @@ Backed by the real Quality Ledger (SQLite) and the drift engine:
     investigate     -> sample 8D JSON for the narrative template; every fact in it
                        (part IDs, drift window, leading signal, counts, chart) is
                        recomputed here from the ledger and the alert for the lot.
-                       Agents (nirikshak/agents) will replace the template text.
+                       use_agents=True: nirikshak/agents (local Gemma via Ollama) writes
+                       the narrative fields; falls back to a recorded run, then the template.
 
 The database is NIRIKSHAK_DB if set, else outputs/ledger.db. Generated files
 (drift chart, 8D PDF) go next to it. If the ledger is empty, ensure_ledger()
@@ -232,11 +233,16 @@ def _facts(conn: sqlite3.Connection, lot: str) -> dict | None:
     }
 
 
-def _fill_report(template: dict, f: dict, complaint: dict, chart: Path, ledger: VerifyResult) -> dict:
+TEMPLATE_HYPOTHESIS = "fixture clamp wear increased vibration and damaged the threads."
+
+
+def _fill_report(template: dict, f: dict, complaint: dict, chart: Path, ledger: VerifyResult,
+                 hypothesis: str = TEMPLATE_HYPOTHESIS) -> dict:
     """Sample 8D template with every fact replaced by ledger values.
 
     Kept from the template (stand-in for agent-written text, to be reviewed by the
     team): D1 team, the What row of Is/Is-not, 5-Why, D5-D7 actions, D8 text.
+    `hypothesis` is the root-cause sentence appended to the D4 ledger evidence.
     """
     rep = copy.deepcopy(template)
     lot, a, o = f["lot"], f["alert"], f["onset"]
@@ -296,8 +302,7 @@ def _fill_report(template: dict, f: dict, complaint: dict, chart: Path, ledger: 
     d4["statement"] = (
         f"Ledger evidence: {sensor_txt} {', '.join(quiet)} showed no related change. The PASS-score rolling "
         f"mean crossed the drift limit {f['res'].threshold:.3f} at {_hhmm(a['ts'])} ({f['alert_part']})."
-        f"{reject_txt} Hypothesis to be confirmed by the team: fixture clamp wear increased vibration and "
-        f"damaged the threads.")
+        f"{reject_txt} Hypothesis to be confirmed by the team: {hypothesis}")
     d4["leading_signal"] = sig
     if fr:
         gap = _min_between(a["ts"], fr["ts"])
@@ -346,37 +351,67 @@ def _fill_report(template: dict, f: dict, complaint: dict, chart: Path, ledger: 
     return rep
 
 
-def investigate(complaint_text: str) -> Investigation:
+def lot_facts(conn: sqlite3.Connection, complaint_text: str) -> tuple[str | None, dict | None, str | None]:
+    """(lot, facts, None) or (lot, None, message) when there is nothing to build an 8D on."""
+    lot = parse_lot(complaint_text)
+    if lot is None:
+        return None, None, "Could not find a lot number in the complaint (e.g. 'Lot 47')."
+    if conn.execute("SELECT 1 FROM parts WHERE lot_id = ? LIMIT 1", (lot,)).fetchone() is None:
+        return lot, None, f"Lot {lot} is not in the ledger."
+    f = _facts(conn, lot)
+    if f is None:
+        return lot, None, f"No drift alert for lot {lot} in the ledger; no drift window to build an 8D on."
+    return lot, f, None
+
+
+def record_complaint(conn: sqlite3.Connection, complaint_text: str, lot: str) -> dict:
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    cur = conn.execute("INSERT INTO complaints (ts, text, lot_id, status) VALUES (?, ?, ?, 'investigating')",
+                       (now, complaint_text, lot))
+    return {"complaint_id": int(cur.lastrowid), "ts": now, "text": complaint_text}
+
+
+def template_report(f: dict, complaint: dict, hypothesis: str = TEMPLATE_HYPOTHESIS) -> dict:
+    """Drift chart + sample template filled with ledger facts (no agent text yet)."""
+    chart = engine_plot(f, outputs_dir() / f"8D_{f['lot']}_drift.png")
+    return _fill_report(json.loads(SAMPLE_8D.read_text()), f, complaint, chart, verify_ledger(), hypothesis)
+
+
+def render_and_store(conn: sqlite3.Connection, rep: dict, complaint: dict) -> tuple[Path, int]:
+    """Render the PDF and keep the unsigned draft in `reports_8d`."""
+    pdf = render_8d_pdf(rep, outputs_dir() / f"8D_{rep['evidence']['lot_id']}.pdf", base_dir=SAMPLE_8D.parent)
+    cur = conn.execute("INSERT INTO reports_8d (complaint_id, json, pdf_path) VALUES (?, ?, ?)",
+                       (complaint["complaint_id"], json.dumps(rep), str(pdf)))
+    return pdf, int(cur.lastrowid)
+
+
+def investigate(complaint_text: str, use_agents: bool = False, llm=None) -> Investigation:
     """Complaint text -> 8D report dict + rendered PDF, with evidence from the ledger.
 
     Records the complaint in `complaints` and the draft in `reports_8d` (unsigned).
+    use_agents=True: the agents write the narrative (nirikshak/agents/graph.py). That path
+    falls back by itself (recorded Gemma run, then template); if it raises, the template
+    path below runs and the note says why. `llm` overrides the Ollama client (tests).
     """
-    lot = parse_lot(complaint_text)
-    if lot is None:
-        return Investigation(None, None, None, "Could not find a lot number in the complaint (e.g. 'Lot 47').")
+    prefix = ""
+    if use_agents:
+        from nirikshak.agents.graph import run_investigation
+        try:
+            return run_investigation(complaint_text, llm=llm).investigation
+        except Exception as e:                                  # noqa: BLE001 - always produce a draft
+            prefix = f"Agents failed ({type(e).__name__}: {e}); template narrative used. "
     conn = _conn()
     try:
-        if conn.execute("SELECT 1 FROM parts WHERE lot_id = ? LIMIT 1", (lot,)).fetchone() is None:
-            return Investigation(lot, None, None, f"Lot {lot} is not in the ledger.")
-        f = _facts(conn, lot)
+        lot, f, msg = lot_facts(conn, complaint_text)
         if f is None:
-            return Investigation(lot, None, None,
-                                 f"No drift alert for lot {lot} in the ledger; no drift window to build an 8D on.")
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        cur = conn.execute("INSERT INTO complaints (ts, text, lot_id, status) VALUES (?, ?, ?, 'investigating')",
-                           (now, complaint_text, lot))
-        complaint = {"complaint_id": int(cur.lastrowid), "ts": now, "text": complaint_text}
-        out = outputs_dir()
-        chart = engine_plot(f, out / f"8D_{lot}_drift.png")
-        rep = _fill_report(json.loads(SAMPLE_8D.read_text()), f, complaint, chart, verify_ledger())
-        pdf = render_8d_pdf(rep, out / f"8D_{lot}.pdf", base_dir=SAMPLE_8D.parent)
-        cur = conn.execute("INSERT INTO reports_8d (complaint_id, json, pdf_path) VALUES (?, ?, ?)",
-                           (complaint["complaint_id"], json.dumps(rep), str(pdf)))
-        report_id = int(cur.lastrowid)
+            return Investigation(lot, None, None, msg)
+        complaint = record_complaint(conn, complaint_text, lot)
+        rep = template_report(f, complaint)
+        pdf, report_id = render_and_store(conn, rep, complaint)
     finally:
         conn.close()
-    note = (f"Evidence from the ledger and alert #{f['alert']['alert_id']} for {lot}. D-section narrative is "
-            f"the sample 8D template (agents not connected yet).")
+    note = (f"{prefix}Evidence from the ledger and alert #{f['alert']['alert_id']} for {lot}. D-section "
+            f"narrative is the sample 8D template.")
     return Investigation(lot, rep, pdf, note, complaint["complaint_id"], report_id)
 
 

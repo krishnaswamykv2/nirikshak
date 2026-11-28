@@ -123,6 +123,12 @@ def _evidence_line(refs):
     return [Paragraph("<b>Evidence:</b> " + " &middot; ".join(escape(str(r)) for r in refs), S["ev"])]
 
 
+def _provenance_line(written_by):
+    if not written_by:
+        return []
+    return [Paragraph("<b>Narrative written by:</b> " + escape(str(written_by)), S["ev"])]
+
+
 def _image(path: Path, width: float):
     if not path.exists():
         return P(f"[missing image: {path.name}]", "cap")
@@ -322,7 +328,8 @@ def render_8d_pdf(report: dict | str | Path, out_path: str | Path, base_dir: str
         body = RENDERERS[key](sec, report, base)
         story += [KeepTogether([_section_header(code, title), Spacer(1, 6), body[0]]) if body
                   else _section_header(code, title)]
-        story += body[1:] + _evidence_line(sec.get("evidence")) + [Spacer(1, 12)]
+        story += body[1:] + _evidence_line(sec.get("evidence")) + _provenance_line(sec.get("written_by"))
+        story += [Spacer(1, 12)]
     story += [PageBreak()] + _annex(report)
 
     doc = SimpleDocTemplate(str(out_path), pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN,

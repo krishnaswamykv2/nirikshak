@@ -11,6 +11,9 @@ matplotlib>=3.8
 reportlab>=4.0
 pypdf>=4.0           # reads PDFs back to check every section rendered
 
+# Agents (nirikshak/agents): local LLM via Ollama (HTTP, stdlib); output schema checks
+jsonschema>=4.0
+
 # Dashboard (app.py)
 streamlit>=1.40
 altair>=5.0
