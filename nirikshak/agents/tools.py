@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 from nirikshak import data_source as ds
 from nirikshak.drift import engine
+from nirikshak.inspect.recipe import load_scores
 
 KB_DIR = Path(__file__).parent / "kb" / "past_8d"
 
@@ -47,7 +49,82 @@ def facts_brief(f: dict, defect: str, quantity: int | None) -> dict:
         b.update({"first_confirmed_reject_time": ds._hhmm(fr["ts"]),
                   "first_confirmed_reject_part": fr["part_id"],
                   "alert_to_first_reject_min": round(ds._min_between(a["ts"], fr["ts"]), 1)})
+    seen, not_seen = defect_types(f)
+    b.update({"defect_types_seen": seen, "defect_types_not_seen": not_seen})
     return b
+
+
+def defect_types(f: dict) -> tuple[dict[str, int], list[str]]:
+    """Defect types of the confirmed real_defect rejects in the drift window, with counts, and the
+    recipe's defect types not seen there. The type is the class folder of the inspected image
+    (in simulation: the replayed MVTec AD test image; stands in for the operator's defect class)."""
+    seen = Counter(Path(f["image_paths"][p["part_id"]]).parent.name for p in f["rejects"]
+                   if p["operator_label"] == "real_defect" and f["image_paths"].get(p["part_id"]))
+    known = sorted({r["defect_type"] for r in load_scores(f["recipe"])} - {"good"})
+    return dict(seen.most_common()), [t for t in known if t not in seen]
+
+
+# --- what the LLM sees: plain-English labels + glossary -------------------------------
+
+LABELS = {
+    "lot": "Lot", "recipe": "Part type (inspection recipe)", "lot_size": "Parts inspected in the lot",
+    "shifts": "Shift", "date": "Production date",
+    "complaint_defect": "Customer complaint: defect reported",
+    "complaint_quantity": "Customer complaint: number of parts reported",
+    "window_start": "Drift window start", "window_end": "Drift window end",
+    "window_first_part": "First part in drift window", "window_last_part": "Last part in drift window",
+    "parts_in_window": "Parts inspected in drift window", "station_rejects": "Station rejects in drift window",
+    "confirmed_real_defects": "Station rejects confirmed as real defects by the operator",
+    "false_alarms": "Station rejects labelled false alarm by the operator",
+    "suspect_pass_parts": "Parts that passed inspection in drift window (suspect, may have shipped)",
+    "defect_types_seen": "Defect types of the confirmed real-defect rejects (count)",
+    "defect_types_not_seen": "Defect types of this part not seen in the drift window",
+    "leading_signal": "Leading sensor signal", "quiet_sensors": "Sensors with no related change",
+    "leading_signal_baseline": "Leading signal baseline value",
+    "leading_signal_onset": "Vibration onset time", "onset_part": "Part at vibration onset",
+    "lead_time_min": "Minutes from vibration onset to drift window start",
+    "onset_to_alert_min": "Minutes from vibration onset to drift alert",
+    "correlation_r": "Correlation r between leading signal and anomaly score in drift window",
+    "score_baseline": "Anomaly-score baseline (mean score of good parts)",
+    "drift_limit": "Drift alert limit (rolling mean of anomaly scores of passed parts)",
+    "reject_threshold": "Station reject threshold (anomaly score)",
+    "alert_time": "Drift alert time", "alert_part": "Part at drift alert",
+    "first_confirmed_reject_time": "First confirmed reject time",
+    "first_confirmed_reject_part": "First confirmed reject part",
+    "alert_to_first_reject_min": "Minutes from drift alert to first confirmed reject",
+}
+HIDDEN = {"date_iso"}
+
+
+def prompt_facts(brief: dict) -> str:
+    """FACTS block for the prompt: labelled lines, a glossary and what we do not know."""
+    sig = brief.get("leading_signal", "none")
+    lines = []
+    for k, v in brief.items():
+        if k in HIDDEN or v is None:
+            continue
+        label = LABELS.get(k, k)
+        if sig != "vib_rms":
+            label = label.replace("Vibration onset", "Leading-signal onset").replace("vibration onset",
+                                                                                     "leading-signal onset")
+        if isinstance(v, dict):
+            v = ", ".join(f"{t} ×{n}" for t, n in v.items()) or "none"
+        elif isinstance(v, list):
+            v = ", ".join(map(str, v)) or "none"
+        lines.append(f"- {label}: {v}")
+    onset = ("vibration onset = when vib_rms left its baseline" if sig == "vib_rms"
+             else f"leading-signal onset = when {sig} left its baseline")
+    glossary = [
+        "drift alert = anomaly-score drift alert (not a vibration alert)",
+        onset,
+        "first confirmed reject = first station reject labelled real_defect by the operator",
+        "drift window = the period when anomaly scores of passed parts drifted upward",
+    ]
+    unknown = ["We do NOT know when the parts reached the customer, or how many shipped. "
+               "Do not state or estimate it."]
+    return ("FACTS (from the plant's quality ledger):\n" + "\n".join(lines)
+            + "\n\nGLOSSARY:\n" + "\n".join(f"- {g}" for g in glossary)
+            + "\n\nNOT KNOWN:\n" + "\n".join(f"- {u}" for u in unknown))
 
 
 # --- past 8D retrieval --------------------------------------------------------

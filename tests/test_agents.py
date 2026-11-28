@@ -28,8 +28,9 @@ GOOD_RC = {
     "similar_case_id": "8D-2025-014", "confidence": "medium",
 }
 GOOD_REPORT = {
-    "what_is": "Damaged threads on screws (3 reported by the customer)",
-    "what_is_not": "Head, neck or tip damage",
+    "what_is": "Damaged threads (3 reported); confirmed rejects: thread_side x6, thread_top x3, "
+               "manipulated_front x2",
+    "what_is_not": "scratch_head, scratch_neck",
     "d5_actions": [{"action": "Replace the fixture clamp jaws on the rolling station", "owner": "Maintenance",
                     "due_days": 3},
                    {"action": "Drift alert puts the running lot on dispatch hold", "owner": "Team leader",
@@ -64,12 +65,7 @@ class FakeLLM:
         return a if isinstance(a, str) else json.dumps(a)
 
 
-@pytest.fixture
-def ledger(tmp_path, monkeypatch):
-    db = tmp_path / "ledger.db"
-    monkeypatch.setenv("NIRIKSHAK_DB", str(db))
-    assert ds.ensure_ledger() is None
-    return db
+# `ledger` fixture: tests/conftest.py (fresh copy of a session-seeded ledger)
 
 
 def _pdf_text(path):
@@ -104,7 +100,7 @@ def test_happy_path_llm_text_in_report_facts_from_ledger(ledger):
     assert "Narrative written by: fake-gemma" in _pdf_text(inv.pdf_path)
     # prompt carries the facts brief and the retrieved case
     user = llm.calls[1]["messages"][1]["content"]
-    assert '"lead_time_min": 9.5' in user and "PAST CASE 8D-2025-014" in user
+    assert 'Minutes from vibration onset to drift window start: 9.5' in user and "PAST CASE 8D-2025-014" in user
 
 
 def test_schema_is_passed_to_llm(ledger):
@@ -307,3 +303,96 @@ def test_ollama_client_closed_port_raises():
     assert not c.available(timeout=2)
     with pytest.raises(LLMError):
         c.chat([{"role": "user", "content": "x"}], {"type": "object"})
+
+
+# --- tightened guards: past-case copying, field names, What row, brief clarity ------
+
+def _l47_brief_and_cases(ledger):
+    f = ds._facts(connect(ledger), "L47")
+    return (tools.facts_brief(f, "damaged threads", 3), tools.retrieve_past_8d("vib_rms", "damaged threads"),
+            f)
+
+
+def test_brief_has_defect_types_and_prompt_is_plain_english(ledger):
+    brief, cases, _ = _l47_brief_and_cases(ledger)
+    assert brief["defect_types_seen"] == {"thread_side": 6, "thread_top": 3, "manipulated_front": 2}
+    assert brief["defect_types_not_seen"] == ["scratch_head", "scratch_neck"]
+    text = tools.prompt_facts(brief)
+    assert "Drift alert time: 15:06" in text and "alert_time" not in text
+    assert "drift alert = anomaly-score drift alert (not a vibration alert)" in text
+    assert "vibration onset = when vib_rms left its baseline" in text
+    assert "first confirmed reject = first station reject labelled real_defect" in text
+    assert "do NOT know when the parts reached the customer" in text
+
+
+def test_past_tokens_exclude_case_ids_and_method_name(ledger):
+    _, cases, _ = _l47_brief_and_cases(ledger)
+    nums, codes = guards.past_tokens(cases)
+    assert {"TR-2", "M8", "L112"} <= codes
+    assert {50.0, 0.7, 6.0} <= nums
+    assert 2025.0 not in nums and 14.0 not in nums and 5.0 not in nums       # 8D-2025-014, "5-Why"
+
+
+@pytest.mark.parametrize("text, ok", [
+    ("Replace the clamp jaws on TR-2", False),             # machine code from the past case
+    ("Same as on the M8 bolts", False),
+    ("Update PFMEA (occurrence rating 6)", False),         # 6 is also a brief count: rating pattern catches it
+    ("FMEA occurrence 6 -> 3", False),
+    ("Sample 1 in 50 parts", False),
+    ("within 4 weeks", False),                             # small count, but copied from the past case
+    ("Run 3 shifts after the fix", True),                  # 3 is in the past case AND in FACTS
+    ("Similar to 8D-2025-014 (machine - fixture wear)", True),
+    ("Follow the 5-Why method", True),
+    ("Replace the thread-rolling fixture clamp jaws within 2 days", True),
+])
+def test_past_case_guard(ledger, text, ok):
+    brief, cases, _ = _l47_brief_and_cases(ledger)
+    if ok:
+        guards.past_case_guard({"t": text}, brief, cases)
+    else:
+        with pytest.raises(guards.GuardError, match="past case|rating"):
+            guards.past_case_guard({"t": text}, brief, cases)
+
+
+@pytest.mark.parametrize("text, ok", [
+    ("(alert_time: 15:06, first_confirmed_reject_time: 15:26)", False),
+    ("lead_time_min was 9.5", False),
+    ("vib_rms rose while current_a and temp_c did not", True),
+    ("thread_side and scratch_head, labelled real_defect / false_alarm", True),
+])
+def test_field_name_guard(ledger, text, ok):
+    brief, _, _ = _l47_brief_and_cases(ledger)
+    if ok:
+        guards.field_name_guard({"t": text}, brief)
+    else:
+        with pytest.raises(guards.GuardError, match="field names"):
+            guards.field_name_guard({"t": text}, brief)
+
+
+@pytest.mark.parametrize("is_, is_not, err", [
+    (GOOD_REPORT["what_is"], GOOD_REPORT["what_is_not"], None),
+    ("Thread side x6, thread top x3, manipulated front x2", "Scratch head; scratch neck", None),
+    ("damaged threads", "thread geometry", "missing thread_side"),
+    (GOOD_REPORT["what_is"], "scratch_head, scratch_neck, thread_top", "names types that were seen"),
+])
+def test_what_row_guard(ledger, is_, is_not, err):
+    brief, _, _ = _l47_brief_and_cases(ledger)
+    obj = {"what_is": is_, "what_is_not": is_not}
+    if err is None:
+        guards.what_row_guard(obj, brief)
+    else:
+        with pytest.raises(guards.GuardError, match=err):
+            guards.what_row_guard(obj, brief)
+
+
+def test_copied_machine_code_retried_then_fallback(ledger):
+    bad = {**GOOD_REPORT, "d5_actions": [{"action": "Replace clamp jaw inserts on machine TR-2",
+                                          "owner": "Maintenance", "due_days": 3}] * 2}
+    llm = FakeLLM(report=[bad, bad])
+    res = graph.run_investigation(COMPLAINT, llm=llm)
+    rep = res.investigation.report
+    retry = [c for c in llm.calls if c["step"] == "report"][1]["messages"][-1]["content"]
+    assert "codes copied from the past case: TR-2" in retry and "only by its ID and root-cause category" in retry
+    assert rep["D5_corrective_action"]["written_by"].startswith(graph.FALLBACK)
+    assert "TR-2" not in json.dumps({k: v for k, v in rep.items() if k != "agents"})
+    assert rep["D4_root_cause"]["written_by"].startswith("fake-gemma")

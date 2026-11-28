@@ -159,13 +159,13 @@ def run_investigation(text: str, llm=None, replay_path: Path | None = None) -> R
         with tm("retrieve"):
             brief = tools.facts_brief(f, tr["defect_description"], tr["quantity"])
             cases = tools.retrieve_past_8d(brief["leading_signal"], tr["defect_description"])
-            case_ids = {c["id"] for c in cases}
+            case_ids = sorted(c["id"] for c in cases)
         out.brief, out.retrieved = brief, cases
 
         def checker(schema):
-            return lambda raw: guards.check(raw, schema, brief, part_ids, lot_ids, case_ids)
+            return lambda raw: guards.check(raw, schema, brief, part_ids, lot_ids, cases)
 
-        rc_schema = root_cause.schema(sorted(case_ids))
+        rc_schema = root_cause.schema(case_ids)
         rc = rp = None
         wb_rc = wb_rp = FALLBACK
         for step, msgs, schema in (("root_cause", lambda: root_cause.messages(brief, cases), rc_schema),
@@ -275,11 +275,18 @@ def _print(res: RunResult) -> None:
             for i, a in enumerate(e["attempts"], 1):
                 print(f"  attempt {i} guard error: {a['error']}")
                 print(f"  attempt {i} raw output: {a['raw']}")
-    d4 = inv.report["D4_root_cause"]
+    rep = inv.report
+    what = rep["D2_problem"]["is_is_not"][0]
+    print(f"\nD2 What row ({rep['D2_problem']['written_by']}):\n  Is:     {what['is']}\n  Is not: {what['is_not']}")
+    d4 = rep["D4_root_cause"]
     print(f"\nD4 written_by: {d4['written_by']}\nD4 statement:\n  {d4['statement']}\n5-Why:")
     for w in d4["five_why"]:
         print(f"  - {w}")
     print(f"Escape point:\n  {d4['escape_point']}")
+    for key, code in (("D5_corrective_action", "D5"), ("D7_prevent_recurrence", "D7")):
+        print(f"\n{code} ({rep[key]['written_by']}):")
+        for a in rep[key]["actions"]:
+            print(f"  - {a['action']}  [{a['owner']}, due {a['due']}]")
     print(f"\nPDF: {inv.pdf_path}")
 
 

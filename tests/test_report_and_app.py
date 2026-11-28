@@ -14,13 +14,7 @@ SAMPLE = ROOT / "nirikshak" / "report" / "samples" / "lot47_8d.json"
 COMPLAINT = "Lot 47: 3 screws with damaged threads"
 
 
-@pytest.fixture
-def ledger(tmp_path, monkeypatch):
-    """A fresh ledger file with one simulated shift and its drift alert."""
-    db = tmp_path / "ledger.db"
-    monkeypatch.setenv("NIRIKSHAK_DB", str(db))
-    assert ds.ensure_ledger() is None
-    return db
+# `ledger` fixture: tests/conftest.py (fresh copy of a session-seeded ledger)
 
 
 # --- renderer on the static sample template ---------------------------------

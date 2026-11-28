@@ -72,6 +72,10 @@ def build(category: str, model: str, ckpt: str, scores_csv: Path) -> dict:
         "note": "Threshold tuned and measured on the same test images: rates are optimistic.",
     }
     RECIPES_DIR.mkdir(exist_ok=True)
+    old = RECIPES_DIR / f"{category}.json"
+    if old.exists():        # keep metrics measured by evaluate.py (pixel AUROC) across rebuilds
+        prev = json.loads(old.read_text()).get("metrics", {})
+        recipe["metrics"].update({k: v for k, v in prev.items() if k.startswith("pixel_")})
     snap = RECIPES_DIR / f"{category}_scores.csv"
     with snap.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["image_path", "defect_type", "score", "true_label",

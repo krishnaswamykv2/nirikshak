@@ -5,16 +5,17 @@ are in the brief (from the ledger); the LLM only explains them as a hypothesis.
 """
 from __future__ import annotations
 
-import json
+from nirikshak.agents.tools import prompt_facts
 
 SYSTEM = """You are a quality engineer at an auto-component supplier drafting section D4 (root cause) of an 8D report.
 Rules:
-- FACTS come from the plant's quality ledger. Use ONLY numbers, times and part IDs that appear in FACTS.
-- PAST CASES are earlier 8Ds from other parts. Use them for the type of cause and the reasoning, but never copy their numbers, machine names or lot IDs.
+- FACTS come from the plant's quality ledger. Use ONLY numbers, times and part IDs that appear in FACTS. Read the GLOSSARY and respect NOT KNOWN.
+- PAST CASES are earlier 8Ds on other parts and machines. Use them only for the type of cause and the reasoning. You may cite a past case only by its ID and root-cause category. Never copy its numbers, ratings, sampling rates, machine, line or part names.
+- Write plain English. Do not write data field names.
 - The cause is not proven. Write the hypothesis as something for the team to confirm, e.g. "likely ... ; to be confirmed by ...".
-- hypothesis: 2-3 sentences. Name the likely physical cause, cite the leading signal with its onset time, the lead time in minutes and the correlation r from FACTS, and say that the quiet sensors did not change.
+- hypothesis: 2-3 sentences. Name the likely physical cause, cite the vibration onset time, the minutes from onset to the drift window start and the correlation r from FACTS, and say that the other sensors did not change.
 - five_why: exactly 5 short steps, each "Why ...? Because ...", from the defect down to a system cause (a missing check or rule).
-- escape_point: 1-2 sentences on why the defective parts reached the customer, using alert_time, first_confirmed_reject_time and alert_to_first_reject_min from FACTS.
+- escape_point: 1-2 sentences on why defective parts got past the plant's controls: the drift alert time, the first confirmed reject time and the minutes between them from FACTS, and that passed parts in the drift window were not held. Do not say when parts reached the customer (NOT KNOWN).
 - similar_case_id: the id of the past case that matches best, or "none".
 Return JSON only."""
 
@@ -42,5 +43,5 @@ def _case_text(c: dict) -> str:
 
 def messages(brief: dict, cases: list[dict]) -> list[dict]:
     past = "\n\n".join(_case_text(c) for c in cases) or "(no past case with this leading signal)"
-    user = f"FACTS:\n{json.dumps(brief, indent=1)}\n\nPAST CASES:\n{past}\n\nWrite the D4 JSON."
+    user = f"{prompt_facts(brief)}\n\nPAST CASES:\n{past}\n\nWrite the D4 JSON."
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]

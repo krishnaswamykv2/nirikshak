@@ -218,12 +218,14 @@ def _facts(conn: sqlite3.Connection, lot: str) -> dict | None:
     # drift means the first REJECT in the window that the operator confirmed as a real defect.
     confirmed_rej = [p for p in rejects if p["operator_label"] == "real_defect"]
     first_reject = min(confirmed_rej, key=lambda p: p["ts"]) if confirmed_rej else None
-    heatmaps = {r[0]: r[1] for r in conn.execute(
-        "SELECT part_id, heatmap_path FROM parts WHERE ts BETWEEN ? AND ?", (ws, we))}
+    heatmaps, image_paths = {}, {}
+    for pid, hp, ip in conn.execute(
+            "SELECT part_id, heatmap_path, image_path FROM parts WHERE ts BETWEEN ? AND ?", (ws, we)):
+        heatmaps[pid], image_paths[pid] = hp, ip
     return {
         "lot": lot, "alert": alert, "eng_alert": eng_alert, "onset": onset, "res": res, "parts": parts,
         "window": win, "rejects": rejects, "suspects": suspects, "first_reject": first_reject,
-        "heatmaps": heatmaps,
+        "heatmaps": heatmaps, "image_paths": image_paths,
         "lot_size": lot_rows[0], "recipe": lot_rows[1], "shifts": win_shifts,
         "start_part": win[0]["part_id"], "end_part": win[-1]["part_id"],
         "alert_part": _part_at(parts, alert["ts"])["part_id"],

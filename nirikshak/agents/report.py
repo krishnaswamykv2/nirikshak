@@ -7,14 +7,17 @@ from __future__ import annotations
 
 import json
 
+from nirikshak.agents.tools import prompt_facts
+
 ROLES = ["Team leader", "Process owner", "Maintenance", "Customer interface"]
 
 SYSTEM = f"""You are a quality engineer at an auto-component supplier drafting parts of an 8D report.
 Rules:
-- FACTS come from the plant's quality ledger. Use ONLY numbers, times and part IDs that appear in FACTS.
+- FACTS come from the plant's quality ledger. Use ONLY numbers, times and part IDs that appear in FACTS. Read the GLOSSARY and respect NOT KNOWN.
 - ROOT CAUSE is the team's working hypothesis. Actions must address it, and the leading signal in FACTS.
-- PAST CASES show what worked before. Adapt their actions; never copy their numbers, machine names or lot IDs.
-- what_is / what_is_not: the "What" row of the Is/Is-not table. what_is = the defect as the customer reported it; what_is_not = defect types or features that are not affected (a short phrase).
+- PAST CASES show what worked before. Adapt the kind of action; you may cite a past case only by its ID and root-cause category. Never copy its numbers, ratings, sampling rates, machine, line or part names (say "the thread-rolling fixture", not a machine code).
+- Write plain English. Do not write data field names.
+- what_is / what_is_not: the "What" row of the Is/Is-not table. what_is = the customer's defect plus every defect type of the confirmed real-defect rejects, with its count from FACTS. what_is_not = every defect type of this part not seen in the drift window.
 - d5_actions: 2-3 permanent corrective actions on the cause (fix the machine, add an interlock or hold rule).
 - d6_summary: 1-2 sentences: how the fix will be implemented and validated (e.g. run shifts and check the signal and scores stay at baseline).
 - d7_actions: 2-3 actions that prevent recurrence on other machines and lines (PM checklist, PFMEA / control plan, training).
@@ -51,6 +54,6 @@ def messages(brief: dict, root_cause: dict | None, cases: list[dict]) -> list[di
     rc = (json.dumps({k: root_cause[k] for k in ("hypothesis", "five_why")}, indent=1)
           if root_cause else "(not available: base actions on the leading signal in FACTS)")
     past = "\n\n".join(_actions_text(c) for c in cases) or "(none)"
-    user = (f"FACTS:\n{json.dumps(brief, indent=1)}\n\nROOT CAUSE:\n{rc}\n\nPAST CASES:\n{past}\n\n"
+    user = (f"{prompt_facts(brief)}\n\nROOT CAUSE:\n{rc}\n\nPAST CASES:\n{past}\n\n"
             f"Write the JSON.")
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]

@@ -28,7 +28,8 @@ pytest                                     # no Ollama needed (fake LLM)
 
 The LLM never computes facts. Ledger queries, statistics, drift detection and past-8D retrieval are plain Python.
 Gemma writes only the narrative (D2 What row, D4 hypothesis / 5-Why / escape point, D5–D7). Its output is forced
-to a JSON schema, and every number and part ID it writes is checked against the ledger. If a check fails, the
+to a JSON schema, and every number and part ID it writes is checked against the ledger. Numbers, machine codes,
+ratings and sampling rates copied from a retrieved past 8D are rejected, as are data field names in the text. If a check fails, the
 model gets one retry with the error, then that section falls back to template text. Each section of the PDF says
 who wrote it. The report stays a draft until a person signs it.
 
@@ -41,10 +42,10 @@ ledger facts.
 | What | Result | Source |
 |---|---|---|
 | PatchCore, MVTec AD screw: image AUROC | 0.967 (160 test images) | `nirikshak/inspect/recipes/screw.json` |
-| PatchCore, MVTec AD screw: pixel AUROC | 0.989 | training run test output (not yet saved in the repo) |
+| PatchCore, MVTec AD screw: pixel AUROC | 0.989 (ground-truth masks, test split) | `screw.json` → `pixel_auroc`, measured with `python -m nirikshak.inspect.evaluate` |
 | Drift engine, 10 simulator seeds | 10/10 seeds: one alert, raised before the first confirmed defect (16.5–22.5 min earlier, mean 19.5); leading signal vib_rms found in 10/10 (4.0–16.0 min before the score drift, mean 10.5); 0 false alerts on the 3 normal lots; hash chain verified 10/10 | `bench/drift_seeds.csv` |
-| Complaint → 8D PDF (Lot 47, gemma3:4b on RTX 4060 laptop, model already loaded) | 23.8 s total (trace 5.1, root cause 7.2, report 7.6, render 3.2) | `python -m nirikshak.agents.graph`, 28 Nov 2026 |
-| Same, first run after Ollama start | 71.6 s (48.5 s of it in the first LLM call, which loads the model) | same |
+| Complaint → 8D PDF (Lot 47, gemma3:4b on RTX 4060 laptop) | 52.2 s total with the tightened guards (trace 14.3, root cause 8.1, report 20.2 incl. one guard retry, render 7.8) | `python -m nirikshak.agents.graph`, 28 Nov 2026 |
+| Same, earlier guard version, model already loaded, no retries | 23.8 s | same |
 
 The image AUROC and the reject threshold are measured on the same MVTec test set, so they are optimistic.
 
