@@ -1,6 +1,6 @@
 """Quality Ledger: SQLite storage with SHA-256 hash chains over parts and labels."""
 
-from .db import LABEL_FIELDS, PART_FIELDS, connect, init_db
+from .db import ALERT_FIELDS, LABEL_FIELDS, PART_FIELDS, append_alert, connect, init_db
 from .hashchain import (
     GENESIS,
     ChainReport,
@@ -12,10 +12,12 @@ from .hashchain import (
 )
 
 __all__ = [
+    "ALERT_FIELDS",
     "GENESIS",
     "LABEL_FIELDS",
     "PART_FIELDS",
     "ChainReport",
+    "append_alert",
     "append_label",
     "append_part",
     "compute_row_hash",

@@ -113,3 +113,26 @@ def connect(path: str | Path = ":memory:") -> sqlite3.Connection:
 
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+
+
+ALERT_FIELDS: tuple[str, ...] = (
+    "ts", "lot_id", "window_start", "window_end", "leading_signal", "description",
+)
+
+
+def append_alert(conn: sqlite3.Connection, **fields) -> int:
+    """Insert one drift alert and return its integer alert_id.
+
+    Alerts are derived from the ledger (they can be recomputed from `parts`),
+    so they are not hash-chained. Unknown keys are rejected.
+    """
+    unknown = set(fields) - set(ALERT_FIELDS)
+    if unknown:
+        raise ValueError(f"unknown alert fields: {sorted(unknown)}")
+    if not fields.get("ts"):
+        raise ValueError("alert needs a ts")
+    cur = conn.execute(
+        f"INSERT INTO alerts ({', '.join(ALERT_FIELDS)}) VALUES ({', '.join('?' * len(ALERT_FIELDS))})",
+        [fields.get(k) for k in ALERT_FIELDS],
+    )
+    return int(cur.lastrowid)
