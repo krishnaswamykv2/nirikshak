@@ -1,0 +1,15 @@
+# Core data
+numpy>=1.26
+pandas>=2.1
+
+# 8D report PDF (nirikshak/report)
+reportlab>=4.0
+matplotlib>=3.8      # drift chart + heatmap images
+pypdf>=4.0           # reads PDFs back to check every section rendered
+
+# Dashboard (app.py)
+streamlit>=1.40
+altair>=5.0
+
+# Tests
+pytest>=8.0
