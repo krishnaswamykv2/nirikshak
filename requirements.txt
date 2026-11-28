@@ -15,5 +15,14 @@ pypdf>=4.0           # reads PDFs back to check every section rendered
 streamlit>=1.40
 altair>=5.0
 
+# Anomaly model (nirikshak/inspect). PyTorch with CUDA 12.6, install from the PyTorch index:
+#   uv pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu126
+# Anomalib 2.7.1 needs torch>=2.10.
+torch==2.10.0
+torchvision==0.25.0
+anomalib==2.7.1
+opencv-python-headless
+scikit-learn
+
 # Tests
 pytest>=8.0
