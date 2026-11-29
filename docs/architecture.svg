@@ -32,9 +32,13 @@
   <text x="582" y="142" class="zh">2 · REMEMBER  +  3 · UNDERSTAND</text>
   <text x="582" y="162" class="zs">SQLite ledger · Python drift engine</text>
 
-  <rect x="1090" y="110" width="480" height="610" rx="14" class="zone"/>
-  <text x="1112" y="142" class="zh">4 · RESPOND  —  agent layer</text>
-  <text x="1112" y="162" class="zs">Gemma 3 4B via Ollama · fully offline</text>
+  <rect x="1090" y="110" width="480" height="160" rx="14" class="zone"/>
+  <text x="1112" y="140" class="zh">5 · PLATFORM  —  OEM + knowledge base</text>
+  <text x="1112" y="158" class="zs">one ledger per supplier · one KB shared across suppliers</text>
+
+  <rect x="1090" y="280" width="480" height="440" rx="14" class="zone"/>
+  <text x="1112" y="304" class="zh">4 · RESPOND  —  agent layer</text>
+  <text x="1112" y="323" class="zs">Gemma 3 4B via Ollama · fully offline</text>
 
   <!-- zone 1 -->
   <rect x="60" y="190" width="380" height="80" rx="10" class="box"/>
@@ -89,51 +93,72 @@
   <text x="852" y="476" class="lg">alert</text>
   <text x="652" y="476" class="lg">scores</text>
 
-  <!-- zone 3 -->
-  <rect x="1120" y="190" width="420" height="70" rx="10" class="ag"/>
-  <text x="1140" y="222" class="bh">OEM complaint</text>
-  <text x="1140" y="245" class="bs">"Lot 47: 3 screws with damaged threads"</text>
+  <!-- zone 5: platform -->
+  <rect x="1112" y="168" width="212" height="90" rx="10" class="core"/>
+  <text x="1128" y="192" class="bh" style="font-size:15px">OEM portal +</text>
+  <text x="1128" y="210" class="bh" style="font-size:15px">quality passport</text>
+  <text x="1128" y="229" class="bs" style="font-size:13px">per-lot · verifiable</text>
+  <text x="1128" y="246" class="bs" style="font-size:13px">JSON / PDF</text>
 
-  <rect x="1120" y="290" width="200" height="90" rx="10" class="ag"/>
-  <text x="1138" y="322" class="bh">Trace</text>
-  <text x="1138" y="346" class="bs">lot, defect,</text>
-  <text x="1138" y="366" class="bs">drift window</text>
+  <rect x="1336" y="168" width="212" height="90" rx="10" class="core"/>
+  <text x="1352" y="192" class="bh" style="font-size:15px">Failure-pattern KB</text>
+  <text x="1352" y="212" class="bs" style="font-size:13px">hash-chained, grouped</text>
+  <text x="1352" y="229" class="bs" style="font-size:13px">by signal + defect</text>
 
-  <rect x="1340" y="290" width="200" height="90" rx="10" class="ag"/>
-  <text x="1358" y="322" class="bh">Root cause</text>
-  <text x="1358" y="346" class="bs">leading signal +</text>
-  <text x="1358" y="366" class="bs">similar past 8D</text>
+  <!-- zone 4: respond -->
+  <rect x="1120" y="336" width="420" height="48" rx="10" class="ag"/>
+  <text x="1140" y="358" class="bh" style="font-size:15px">OEM complaint</text>
+  <text x="1140" y="376" class="bs" style="font-size:13px">"Lot 47: 3 screws with damaged threads"</text>
 
-  <rect x="1120" y="410" width="200" height="90" rx="10" class="ag"/>
-  <text x="1138" y="442" class="bh">Containment</text>
-  <text x="1138" y="466" class="bs">exact part IDs</text>
-  <text x="1138" y="486" class="bs">to quarantine</text>
+  <rect x="1120" y="402" width="200" height="70" rx="10" class="ag"/>
+  <text x="1138" y="427" class="bh">Trace</text>
+  <text x="1138" y="446" class="bs" style="font-size:13px">lot, defect,</text>
+  <text x="1138" y="463" class="bs" style="font-size:13px">drift window</text>
 
-  <rect x="1340" y="410" width="200" height="90" rx="10" class="ag"/>
-  <text x="1358" y="442" class="bh">Report</text>
-  <text x="1358" y="466" class="bs">D1 to D8 draft</text>
-  <text x="1358" y="486" class="bs">with evidence</text>
+  <rect x="1340" y="402" width="200" height="70" rx="10" class="ag"/>
+  <text x="1358" y="427" class="bh">Root cause</text>
+  <text x="1358" y="446" class="bs" style="font-size:13px">leading signal +</text>
+  <text x="1358" y="463" class="bs" style="font-size:13px">similar past 8D</text>
 
-  <rect x="1120" y="530" width="420" height="70" rx="10" class="box"/>
-  <text x="1140" y="560" class="bh" style="font-size:15px">Python owns every fact · LLM writes narrative only</text>
-  <text x="1140" y="584" class="bs">guards reject numbers or part IDs not in the ledger</text>
+  <rect x="1120" y="490" width="200" height="70" rx="10" class="ag"/>
+  <text x="1138" y="515" class="bh">Containment</text>
+  <text x="1138" y="534" class="bs" style="font-size:13px">exact part IDs</text>
+  <text x="1138" y="551" class="bs" style="font-size:13px">to quarantine</text>
 
-  <rect x="1120" y="620" width="420" height="70" rx="10" class="core"/>
-  <text x="1140" y="650" class="bh">8D PDF draft → human sign-off</text>
-  <text x="1140" y="674" class="m">complaint to PDF in under 1 min on a laptop</text>
+  <rect x="1340" y="490" width="200" height="70" rx="10" class="ag"/>
+  <text x="1358" y="515" class="bh">Report</text>
+  <text x="1358" y="534" class="bs" style="font-size:13px">D1 to D8 draft</text>
+  <text x="1358" y="551" class="bs" style="font-size:13px">with evidence</text>
 
-  <path d="M1330 260 V286" class="lo"/>
-  <path d="M1320 335 H1336" class="lo"/>
-  <path d="M1440 380 C 1440 395, 1220 390, 1220 406" class="lo"/>
-  <path d="M1320 455 H1336" class="lo"/>
-  <path d="M1440 500 V526" class="lo"/>
-  <path d="M1330 600 V616" class="lo"/>
+  <rect x="1120" y="578" width="420" height="46" rx="10" class="box"/>
+  <text x="1140" y="598" class="bh" style="font-size:15px">Python owns every fact · LLM writes narrative only</text>
+  <text x="1140" y="616" class="bs" style="font-size:13px">guards reject numbers or part IDs not in the ledger</text>
 
-  <!-- ledger → agents -->
-  <path d="M970 260 C 1040 260, 1050 335, 1116 335" class="lo"/>
-  <text x="1004" y="212" class="lg">facts, parts,</text>
-  <text x="1004" y="230" class="lg">heatmaps</text>
-  <path d="M1116 655 C 1040 655, 1040 330, 974 330" class="ln" stroke-dasharray="6 5"/>
+  <rect x="1120" y="640" width="420" height="64" rx="10" class="core"/>
+  <text x="1140" y="666" class="bh">8D PDF draft → human sign-off</text>
+  <text x="1140" y="690" class="m">complaint to PDF in under 1 min on a laptop</text>
+
+  <path d="M1330 384 V398" class="lo"/>
+  <path d="M1320 437 H1336" class="lo"/>
+  <path d="M1440 472 C 1440 481, 1220 478, 1220 486" class="lo"/>
+  <path d="M1320 525 H1336" class="lo"/>
+  <path d="M1440 560 V574" class="lo"/>
+  <path d="M1330 624 V636" class="lo"/>
+
+  <!-- signed 8D -> KB -->
+  <path d="M1540 672 H1578 V210 H1552" class="lo"/>
+  <text transform="rotate(-90 1595 440)" x="1595" y="440" class="lg" text-anchor="middle">signed 8D</text>
+
+  <!-- ledger -> passport -->
+  <path d="M970 210 H1108" class="ln"/>
+  <text x="1004" y="184" class="lg">lot rows,</text>
+  <text x="1004" y="200" class="lg">hashes</text>
+
+  <!-- ledger -> agents -->
+  <path d="M970 260 C 1040 260, 1050 437, 1116 437" class="lo"/>
+  <text x="1004" y="238" class="lg">facts, parts,</text>
+  <text x="1004" y="254" class="lg">heatmaps</text>
+  <path d="M1116 672 C 1040 672, 1040 330, 974 330" class="ln" stroke-dasharray="6 5"/>
   <text x="1006" y="700" class="lg">stores the</text><text x="1006" y="718" class="lg">unsigned 8D</text>
 
   <!-- dashboard -->
