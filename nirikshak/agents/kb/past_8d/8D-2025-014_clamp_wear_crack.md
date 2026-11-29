@@ -1,5 +1,6 @@
 ---
 id: 8D-2025-014
+date: 2025-04-17
 part: M8 flange bolt, rolled thread
 defect: crack / thread damage
 leading_signal: vib_rms

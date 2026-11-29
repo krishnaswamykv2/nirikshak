@@ -1,5 +1,6 @@
 ---
 id: 8D-2025-022
+date: 2025-08-06
 part: M6 hex screw, cold-headed
 defect: burr / scratch on head
 leading_signal: current_a

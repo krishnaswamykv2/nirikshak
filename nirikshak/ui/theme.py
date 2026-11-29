@@ -16,7 +16,17 @@ PAGES = {   # path -> (title, material icon); order = sidebar order
     "views/drift.py": ("Drift & sensors", ":material/show_chart:"),
     "views/complaints.py": ("Complaints & 8D", ":material/description:"),
     "views/ledger.py": ("Evidence ledger", ":material/lock:"),
+    "views/oem.py": ("OEM view", ":material/factory:"),
+    "views/patterns.py": ("Failure patterns", ":material/hub:"),
 }
+SECTIONS = {   # sidebar section switch -> its pages (first = landing page)
+    "Supplier": ["views/overview.py", "views/live.py", "views/drift.py", "views/complaints.py", "views/ledger.py"],
+    "OEM": ["views/oem.py", "views/patterns.py"],
+}
+
+
+def section_of(path: str) -> str:
+    return next(s for s, ps in SECTIONS.items() if path in ps)
 
 C = {   # palette from the mockups
     "ink": "#1B2230", "grey": "#4E5767", "muted": "#3A4254", "line": "#E3E7EE", "line2": "#EEF1F5",
@@ -69,6 +79,14 @@ html,body,.stApp{font-feature-settings:"tnum" 1}
 .nk-foot .on i{width:8px;height:8px;border-radius:50%;background:#34D399;display:inline-block}
 .nk-foot .on.off{color:#F6C177}.nk-foot .on.off i{background:#E8890C}
 .nk-foot .m{font:12px/1.5 Archivo,sans-serif;color:#8A93A8}
+.st-key-nav_section{padding:0 6px 14px}
+.st-key-nav_section [data-testid="stButtonGroup"]{width:100%}
+.st-key-nav_section [data-testid="stButtonGroup"]>div{width:100%;display:flex}
+.st-key-nav_section [data-testid="stButtonGroup"] button{flex:1 1 0;background:#151B2E;border-color:#252D45;min-height:34px}
+.st-key-nav_section [data-testid="stButtonGroup"] button p{color:#AEB6C8;font-size:12px}
+.st-key-nav_section [data-testid="stButtonGroup"] button[data-selected="true"]{background:#3B3FD8 !important;
+  border-color:#3B3FD8 !important}
+.st-key-nav_section [data-testid="stButtonGroup"] button[data-selected="true"] p{color:#fff}
 
 /* ---------- type ---------- */
 .lbl{font:600 11px/1.2 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#4E5767}
@@ -240,12 +258,23 @@ def nice(name: str | None) -> str:
     return (name or "—").replace("_", " ").capitalize()
 
 
+def _section_changed() -> None:
+    st.session_state["_nav_changed"] = True
+
+
 def sidebar(model_line: str, llm_line: str, llm_ok: bool, status: str | None = None,
-            where: str = "Offline · on-site only") -> None:
+            where: str = "Offline · on-site only", section: str = "Supplier") -> None:
+    """Brand, Supplier / OEM section switch, that section's page links, status footer.
+
+    app.py sets st.session_state.nav_section to the current page's section before this runs and, when
+    the switch was clicked (_nav_changed), goes to the chosen section's first page."""
     with st.sidebar:
         html(f'<div class="nk-brand">{_LOGO}<div><div class="t">NIRIKSHAK</div>'
              f'<div class="s">AI quality engineer</div></div></div>')
-        for path, (title, icon) in PAGES.items():
+        st.segmented_control("Section", list(SECTIONS), key="nav_section", label_visibility="collapsed",
+                             on_change=_section_changed)
+        for path in SECTIONS[section]:
+            title, icon = PAGES[path]
             st.page_link(path, label=title, icon=icon)
         status = status or ("Ollama ready" if llm_ok else "Ollama not running: recorded run")
         html(f'<div class="nk-foot"><div class="on"><i></i>{escape(where)}</div>'
@@ -269,8 +298,10 @@ def footer(extra: str = "") -> None:
 
 
 def active_nav(path: str) -> None:
-    """Highlight the current page in the sidebar (page_link has no stable active-state hook)."""
-    i = list(PAGES).index(path) + 1
+    """Highlight the current page in the sidebar (page_link has no stable active-state hook).
+
+    Sidebar children: brand (1), section switch (2), then the section's page links."""
+    i = SECTIONS[section_of(path)].index(path) + 2
     html(f"<style>[data-testid='stSidebarUserContent'] [data-testid='stElementContainer']:has([data-testid='stPageLink'])"
          f":nth-child({i + 1}) a{{background:#1C2340}}"
          f"[data-testid='stSidebarUserContent'] [data-testid='stElementContainer']:has([data-testid='stPageLink'])"

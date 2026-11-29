@@ -1,5 +1,6 @@
 ---
 id: 8D-2026-009
+date: 2026-03-11
 part: M8 flange nut
 defect: surface scratch
 leading_signal: none

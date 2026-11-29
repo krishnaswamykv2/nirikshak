@@ -9,13 +9,14 @@ reject threshold, so false rejects and misses happen at the model's measured rat
   * L45, L46, L48: good images only, drawn uniformly, so the station shows the model's real
     false-reject rate on good parts (operator labels those REJECTs false_alarm);
   * L47, a slow fault:
-      1. vibration (vib_rms) starts ramping up `vib_onset_min` into the lot;
+      1. the drift sensor (`drift_signal`, default vib_rms) starts ramping up `vib_onset_min`
+         into the lot, by `vib_rise` / `temp_rise` / `current_rise`;
       2. `score_lag_min` later the PASS scores creep upward: good images are drawn from a
          window of the score-sorted good set that slides from the middle toward the top
          over `creep_full_min` minutes, then stays there to the end of the lot;
       3. `defect_lag_min` after that, defective images start appearing, with probability
          ramping to `defect_p_max` at the end of the lot, mostly thread_side / thread_top;
-  * motor current and temperature stay at their normal levels (noise only).
+  * the other two sensors stay at their normal levels (noise only).
 
 Sensor values are synthetic (no real sensors yet); scores, hashes and heatmaps are real.
 Operator labels go to the separate, hash-chained `labels` table: each REJECT is reviewed
@@ -39,6 +40,7 @@ from nirikshak.ledger import append_label, append_part, connect, verify_chain
 
 RECIPE = "screw"
 THREAD_DEFECTS = ("thread_side", "thread_top")
+DRIFT_SIGNALS = ("vib_rms", "temp_c", "current_a")
 
 
 def _recipe_threshold() -> float:
@@ -63,10 +65,13 @@ class SimConfig:
     temp_mean: float = 41.0                # deg C
     temp_sd: float = 0.6
     # injected fault inside drift_lot
-    vib_onset_min: float = 5.0             # minutes into the drift lot when vibration starts rising
+    drift_signal: str = "vib_rms"          # sensor that leads the fault: vib_rms, temp_c or current_a
+    vib_onset_min: float = 5.0             # minutes into the drift lot when the drift sensor starts rising
     score_lag_min: float = 10.0            # PASS-score creep starts this long after vibration
     defect_lag_min: float = 25.0           # defective images start this long after the creep
-    vib_rise: float = 1.6                  # vib_rms added by the end of the drift lot
+    vib_rise: float = 1.6                  # vib_rms added by the end of the drift lot (drift_signal vib_rms)
+    temp_rise: float = 8.0                 # temp_c added by the end of the drift lot (drift_signal temp_c)
+    current_rise: float = 1.3              # current_a added by the end of the drift lot (drift_signal current_a)
     creep_full_min: float = 10.0           # creep reaches its top this long after it starts, then holds
     creep_window: int = 10                 # good images drawn from this many neighbouring score ranks
     creep_top_q: float = 0.85              # creep window ends at this quantile of the good scores (2 of 10
@@ -125,7 +130,7 @@ def generate_parts(cfg: SimConfig | None = None) -> SimResult:
     times = [t0 + timedelta(seconds=float(i) * cfg.cycle_s) for i in idx]
 
     vib_ramp = creep_ramp = defect_ramp = np.zeros(n)
-    truth: dict = {"drift_lot": cfg.drift_lot, "threshold": cfg.threshold}
+    truth: dict = {"drift_lot": cfg.drift_lot, "threshold": cfg.threshold, "drift_signal": cfg.drift_signal}
     if cfg.drift_lot is not None:
         lot_idx = [i for i in idx if lot_of[i] == cfg.drift_lot]
         lot_first, lot_last = lot_idx[0], lot_idx[-1]
@@ -152,9 +157,14 @@ def generate_parts(cfg: SimConfig | None = None) -> SimResult:
     mix_p = np.array([cfg.defect_mix[t] for t in mix_types])
     mix_p = mix_p / mix_p.sum()
 
-    vib = rng.normal(cfg.vib_mean, cfg.vib_sd, n) + cfg.vib_rise * vib_ramp
-    current = rng.normal(cfg.current_mean, cfg.current_sd, n)
-    temp = rng.normal(cfg.temp_mean, cfg.temp_sd, n)
+    if cfg.drift_signal not in DRIFT_SIGNALS:
+        raise ValueError(f"drift_signal must be one of {DRIFT_SIGNALS}, got {cfg.drift_signal!r}")
+    rise = {"vib_rms": cfg.vib_rise, "temp_c": cfg.temp_rise, "current_a": cfg.current_rise}
+    ramp = {s: (vib_ramp if s == cfg.drift_signal else np.zeros(n)) for s in DRIFT_SIGNALS}
+    # Same draw order as before for every drift_signal, so a seed gives the same noise.
+    vib = rng.normal(cfg.vib_mean, cfg.vib_sd, n) + rise["vib_rms"] * ramp["vib_rms"]
+    current = rng.normal(cfg.current_mean, cfg.current_sd, n) + rise["current_a"] * ramp["current_a"]
+    temp = rng.normal(cfg.temp_mean, cfg.temp_sd, n) + rise["temp_c"] * ramp["temp_c"]
 
     parts, labels, escapes = [], [], []
     counters: dict[str, int] = {}

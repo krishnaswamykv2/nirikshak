@@ -24,8 +24,10 @@ import json
 import os
 import re
 import sqlite3
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -33,6 +35,7 @@ import pandas as pd
 from nirikshak.drift import engine
 from nirikshak.ledger import connect, verify_chain
 from nirikshak.report.render import render_8d_pdf
+from nirikshak.report.signal_templates import hypothesis_for, template_for
 from nirikshak.simulate.shift import SimConfig, simulate_shift
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,8 +52,33 @@ MAX_HEATMAPS = 6    # heatmaps shown in the 8D (confirmed real_defect rejects fi
 
 # --- connection -------------------------------------------------------------
 
-def db_path() -> Path:
+DEFAULT_SUPPLIER = "Demo supplier A (simulated)"   # whose station the Supplier pages show
+_local = threading.local()     # per-thread ledger override (Streamlit runs each session in its own thread)
+
+
+def main_db_path() -> Path:
+    """The dashboard's own ledger: NIRIKSHAK_DB, else outputs/ledger.db (ignores using_db)."""
     return Path(os.environ.get("NIRIKSHAK_DB", ROOT / "outputs" / "ledger.db"))
+
+
+def db_path() -> Path:
+    return Path(getattr(_local, "db", None) or main_db_path())
+
+
+def supplier_name() -> str:
+    """Supplier that owns the current ledger (NIRIKSHAK_SUPPLIER for the main one)."""
+    return getattr(_local, "supplier", None) or os.environ.get("NIRIKSHAK_SUPPLIER", DEFAULT_SUPPLIER)
+
+
+@contextmanager
+def using_db(path: str | Path, supplier: str | None = None):
+    """Run data_source functions on another ledger file (e.g. a simulated supplier's), in this thread only."""
+    old = getattr(_local, "db", None), getattr(_local, "supplier", None)
+    _local.db, _local.supplier = str(path), supplier
+    try:
+        yield
+    finally:
+        _local.db, _local.supplier = old
 
 
 def outputs_dir() -> Path:
@@ -248,6 +276,7 @@ def _fill_report(template: dict, f: dict, complaint: dict, chart: Path, ledger: 
     """
     rep = copy.deepcopy(template)
     lot, a, o = f["lot"], f["alert"], f["onset"]
+    _apply_signal_template(rep, f, a["leading_signal"], complaint["ts"])
     ws, we = a["window_start"], a["window_end"]
     n_sus, n_rej = len(f["suspects"]), len(f["rejects"])
     date = datetime.fromisoformat(ws).strftime("%d %b %Y")
@@ -306,6 +335,7 @@ def _fill_report(template: dict, f: dict, complaint: dict, chart: Path, ledger: 
         f"mean crossed the drift limit {f['res'].threshold:.3f} at {_hhmm(a['ts'])} ({f['alert_part']})."
         f"{reject_txt} Hypothesis to be confirmed by the team: {hypothesis}")
     d4["leading_signal"] = sig
+    d4["root_cause_category"] = template_for(sig)["root_cause_category"]
     if fr:
         gap = _min_between(a["ts"], fr["ts"])
         when = f"{gap:.1f} min before" if gap >= 0 else f"{-gap:.1f} min after"
@@ -353,6 +383,28 @@ def _fill_report(template: dict, f: dict, complaint: dict, chart: Path, ledger: 
     return rep
 
 
+def _apply_signal_template(rep: dict, f: dict, sig: str, complaint_ts: str) -> None:
+    """Swap the sample's vibration story for the leading signal's template text (signal_templates.py).
+
+    No-op for vib_rms (the sample is written for it). The What row then names the defect types of the
+    confirmed rejects in the drift window (from the ledger) instead of the sample's thread damage.
+    """
+    t = template_for(sig)
+    if "five_why" not in t:
+        return
+    from nirikshak.agents.tools import defect_types      # lazy: agents.tools imports this module
+    start = datetime.fromisoformat(complaint_ts).date()
+    acts = lambda xs: [{"action": a, "owner": o, "due": (start + timedelta(days=d)).isoformat()} for a, o, d in xs]
+    seen, not_seen = defect_types(f)
+    rep["D2_problem"]["is_is_not"][0] = {
+        "q": "What", "is": ", ".join(f"{k.replace('_', ' ')} x{v}" for k, v in seen.items()) or "Defect as reported",
+        "is_not": ", ".join(k.replace("_", " ") for k in not_seen) or "-"}
+    rep["D4_root_cause"]["five_why"] = list(t["five_why"])
+    rep["D5_corrective_action"]["actions"] = acts(t["d5"])
+    rep["D6_implementation_validation"]["summary"] = t["d6_summary"]
+    rep["D7_prevent_recurrence"]["actions"] = acts(t["d7"])
+
+
 def lot_facts(conn: sqlite3.Connection, complaint_text: str) -> tuple[str | None, dict | None, str | None]:
     """(lot, facts, None) or (lot, None, message) when there is nothing to build an 8D on."""
     lot = parse_lot(complaint_text)
@@ -373,8 +425,11 @@ def record_complaint(conn: sqlite3.Connection, complaint_text: str, lot: str) ->
     return {"complaint_id": int(cur.lastrowid), "ts": now, "text": complaint_text}
 
 
-def template_report(f: dict, complaint: dict, hypothesis: str = TEMPLATE_HYPOTHESIS) -> dict:
-    """Drift chart + sample template filled with ledger facts (no agent text yet)."""
+def template_report(f: dict, complaint: dict, hypothesis: str | None = None) -> dict:
+    """Drift chart + sample template filled with ledger facts (no agent text yet).
+
+    hypothesis None = the template hypothesis for the alert's leading signal."""
+    hypothesis = hypothesis or hypothesis_for(f["alert"]["leading_signal"], TEMPLATE_HYPOTHESIS)
     chart = engine_plot(f, outputs_dir() / f"8D_{f['lot']}_drift.png")
     return _fill_report(json.loads(SAMPLE_8D.read_text()), f, complaint, chart, verify_ledger(), hypothesis)
 
@@ -478,10 +533,13 @@ def load_reports() -> pd.DataFrame:
         conn.close()
 
 
-def sign_report(report_id: int, signed_by: str) -> VerifyResult:
+def sign_report(report_id: int, signed_by: str, synthetic: bool = False,
+                source: str = "signed in the dashboard") -> VerifyResult:
     """Human sign-off: verify the ledger, then write signed_by/signed_at on the 8D draft.
 
     Refuses (ValueError) on an empty name, an unknown or already-signed report, or a broken chain.
+    The signed 8D then adds one entry to the failure-pattern knowledge base (nirikshak/oem/kb.py),
+    tagged with supplier_name(); `synthetic` / `source` mark seeded entries.
     """
     name = (signed_by or "").strip()
     if not name:
@@ -503,6 +561,8 @@ def sign_report(report_id: int, signed_by: str) -> VerifyResult:
                      "(SELECT complaint_id FROM reports_8d WHERE report_id = ?)", (report_id,))
     finally:
         conn.close()
+    from nirikshak.oem import kb
+    kb.add_signed_report(get_report(report_id), supplier_name(), synthetic=synthetic, source=source)
     return v
 
 

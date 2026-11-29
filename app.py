@@ -34,15 +34,23 @@ pages = [st.Page(path, title=title, icon=icon, default=(i == 0))
          for i, (path, (title, icon)) in enumerate(theme.PAGES.items())]
 page = st.navigation(pages, position="hidden")
 
+# Sidebar section switch (Supplier / OEM): a click goes to that section's first page; otherwise the
+# switch follows the page being shown (set before the widget is drawn).
+path = next(p for p, (t, _) in theme.PAGES.items() if t == page.title)
+section = theme.section_of(path)
+if st.session_state.pop("_nav_changed", False) and st.session_state.get("nav_section") not in (None, section):
+    st.switch_page(theme.SECTIONS[st.session_state.nav_section][0])
+st.session_state.nav_section = section
+
 rec = state.recipe()
 model, llm_ok = state.llm_status()
 model_line = f"{theme.model_name(rec['model'])} · {rec['station_recipe']}"
 if state.demo_replay():
     theme.sidebar(model_line, "Demo replay: precomputed scores, no LLM calls", False,
-                  status="Investigate: recorded run or template", where="Hosted demo")
+                  status="Investigate: recorded run or template", where="Hosted demo", section=section)
 else:
-    theme.sidebar(model_line, f"{model} via Ollama", llm_ok)
-theme.active_nav(next(p for p, (t, _) in theme.PAGES.items() if t == page.title))
+    theme.sidebar(model_line, f"{model} via Ollama", llm_ok, section=section)
+theme.active_nav(path)
 
 if ENGINE_ERROR:
     st.error(f"Drift engine did not run: {ENGINE_ERROR}")

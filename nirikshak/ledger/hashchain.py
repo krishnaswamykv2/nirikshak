@@ -51,14 +51,17 @@ def compute_row_hash(
     return hashlib.sha256(data).hexdigest()
 
 
-def _append(conn: sqlite3.Connection, table: str, row: dict[str, Any], check=None) -> str:
+def _append(conn: sqlite3.Connection, table: str, row: dict[str, Any], check=None,
+            columns: tuple[str, ...] | None = None) -> str:
     """Link `row` to the head of `table`'s chain and insert it atomically.
 
     BEGIN IMMEDIATE takes the write lock before the head is read, so two
     writers cannot both link to the same previous row. `check(conn)` runs
     inside the transaction for validation that needs the database.
+    `columns` = hashed columns (default: CHAINS[table]); lets other databases
+    (e.g. the OEM knowledge base) use the same hashing rule.
     """
-    columns = CHAINS[table]
+    columns = columns or CHAINS[table]
     conn.execute("BEGIN IMMEDIATE")
     try:
         if check is not None:
@@ -147,8 +150,9 @@ class ChainReport:
         return self.ok
 
 
-def _verify_table(conn: sqlite3.Connection, table: str) -> tuple[int, ChainReport | None]:
-    columns = CHAINS[table]
+def _verify_table(conn: sqlite3.Connection, table: str, columns: tuple[str, ...] | None = None,
+                  id_col: str = "part_id") -> tuple[int, ChainReport | None]:
+    columns = columns or CHAINS[table]
     cols = ("seq", *columns, "prev_hash", "row_hash")
     cur = conn.execute(f"SELECT {', '.join(cols)} FROM {table} ORDER BY seq")
     expected_prev = GENESIS
@@ -158,7 +162,7 @@ def _verify_table(conn: sqlite3.Connection, table: str) -> tuple[int, ChainRepor
 
         def fail(reason: str) -> tuple[int, ChainReport]:
             return checked, ChainReport(
-                False, checked, table, row["part_id"], row["seq"], reason
+                False, checked, table, row[id_col], row["seq"], reason
             )
 
         if row["prev_hash"] != expected_prev:

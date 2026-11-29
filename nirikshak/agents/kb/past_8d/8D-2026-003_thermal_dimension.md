@@ -1,5 +1,6 @@
 ---
 id: 8D-2026-003
+date: 2026-01-22
 part: M10 hex nut
 defect: dimensional / thread out of spec
 leading_signal: temp_c

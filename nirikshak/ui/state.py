@@ -125,3 +125,54 @@ def replay_state(total: int) -> None:
     ss.setdefault("playing", False)
     ss.setdefault("speed", 5)
     ss.setdefault("view", "Heatmap overlay")
+
+
+# --- OEM portal: simulated supplier ledgers + failure-pattern knowledge base -----------------
+
+def ensure_suppliers() -> None:
+    """Build the simulated supplier ledgers and KB if they are missing (once per folder)."""
+    from nirikshak.oem import suppliers
+    _ensure_suppliers(str(suppliers.suppliers_dir()))
+
+
+@st.cache_data(show_spinner="Simulating the four demo suppliers (first visit only)…", max_entries=8)
+def _ensure_suppliers(folder: str) -> None:
+    from nirikshak.oem import suppliers
+    suppliers.ensure_built()
+
+
+def oem_key() -> tuple:
+    """(path, mtime) of every supplier ledger and the KB: cache key for OEM reads."""
+    from nirikshak.oem import kb, suppliers
+    paths = [suppliers.ledger_path(s) for s in suppliers.SUPPLIERS] + [kb.kb_path()]
+    return tuple((str(p), os.path.getmtime(p) if p.exists() else 0.0) for p in paths)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def supplier_rows(key) -> list[dict]:
+    """One summary per supplier (with every lot's passport), from its own ledger."""
+    from nirikshak.oem import passport, suppliers
+    return [{**passport.supplier_summary(suppliers.ledger_path(s), s.name), "key": s.key, "scenario": s.scenario}
+            for s in suppliers.SUPPLIERS]
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def kb_entries(key) -> list[dict]:
+    from nirikshak.oem import kb
+    conn = kb.open_kb()
+    try:
+        return kb.entries(conn)
+    finally:
+        conn.close()
+
+
+def kb_key() -> tuple[str, float]:
+    from nirikshak.oem import kb
+    p = kb.kb_path()
+    return str(p), (os.path.getmtime(p) if p.exists() else 0.0)
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def passport_pdf(passport_hash: str, _passport: dict) -> bytes:
+    from nirikshak.oem.passport import passport_pdf as render
+    return render(_passport)
