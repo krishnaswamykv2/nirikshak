@@ -30,6 +30,7 @@ from pathlib import Path
 from nirikshak import data_source as ds
 from nirikshak.agents import guards, report, root_cause, tools, trace
 from nirikshak.agents.llm import LLMError, OllamaClient
+from nirikshak.oem import kb
 
 REPLAY_PATH = ds.SAMPLE_8D.parent / "lot47_8d_agents.json"
 FALLBACK = "template (LLM fallback)"
@@ -116,6 +117,8 @@ def merge(rep: dict, rc: dict | None, rp: dict | None, cases: list[dict], wb_rc:
         if case:
             d4["statement"] += (f" Similar past case: {case['id']} ({case.get('root_cause_category')}). "
                                 f"Agent confidence: {rc['confidence']}.")
+            if case.get("root_cause_category"):
+                d4["root_cause_category"] = case["root_cause_category"]
             d4["evidence"] = [*d4["evidence"], case["id"]]
         d4["five_why"] = [tools.why_step1(brief), *rc["why_steps_2_to_5"]] if brief else rc["why_steps_2_to_5"]
         # Times, gaps and the order of events are Python's; the LLM only says why it escaped.
@@ -162,15 +165,20 @@ def run_investigation(text: str, llm=None, replay_path: Path | None = None) -> R
             brief = tools.facts_brief(f, tr["defect_description"], tr["quantity"])
             cases = tools.retrieve_past_8d(brief["leading_signal"], tr["defect_description"])
             case_ids = sorted(c["id"] for c in cases)
+            # Known failure pattern: matched in Python on (leading signal, defect type) in the OEM KB.
+            pat = kb.known_pattern(brief["leading_signal"], brief["defect_types_seen"])
+            pattern = kb.pattern_brief(pat) if pat else None
         out.brief, out.retrieved = brief, cases
+        # The pattern's text joins the past cases for the copy guard (its numbers / codes may not be copied).
+        guard_cases = cases + ([{"id": "", "body": root_cause.pattern_text(pattern)}] if pattern else [])
 
         def checker(schema):
-            return lambda raw: guards.check(raw, schema, brief, part_ids, lot_ids, cases)
+            return lambda raw: guards.check(raw, schema, brief, part_ids, lot_ids, guard_cases)
 
         rc_schema = root_cause.schema(case_ids)
         rc = rp = None
         wb_rc = wb_rp = FALLBACK
-        for step, msgs, schema in (("root_cause", lambda: root_cause.messages(brief, cases), rc_schema),
+        for step, msgs, schema in (("root_cause", lambda: root_cause.messages(brief, cases, pattern), rc_schema),
                                    ("report", lambda: report.messages(brief, rc, cases), report.SCHEMA)):
             with tm(step):
                 if not live:
@@ -219,7 +227,7 @@ def run_investigation(text: str, llm=None, replay_path: Path | None = None) -> R
 
         with tm("fill_merge"):
             complaint = ds.record_complaint(conn, text, lot)
-            hyp = rc["hypothesis"] if rc else ds.TEMPLATE_HYPOTHESIS
+            hyp = rc["hypothesis"] if rc else None            # None: template for the leading signal
             rep = ds.template_report(f, complaint, hypothesis=hyp)
             start = datetime.fromisoformat(complaint["ts"]).date()
             rep = merge(rep, rc, rp, cases, wb_rc, wb_rp, start, brief)
@@ -232,6 +240,7 @@ def run_investigation(text: str, llm=None, replay_path: Path | None = None) -> R
                 "written_by": {"D4": wb_rc, "D2_D5_D6_D7": wb_rp},
                 "narrative": {"root_cause": rc, "report": rp} if mode == "live" else None,
                 "llm_error": llm_error,
+                "known_pattern": pattern,
             }
         with tm("render_store"):
             pdf, report_id = ds.render_and_store(conn, rep, complaint)

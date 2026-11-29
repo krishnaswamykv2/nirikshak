@@ -12,6 +12,7 @@ from pathlib import Path
 import streamlit as st
 
 from nirikshak import data_source as ds
+from nirikshak.oem import kb
 from nirikshak.ui import state, theme
 from nirikshak.ui.theme import hhmm, pill
 
@@ -187,6 +188,22 @@ with left, st.container(key="card-8d"):
         statement, hyp = statement.split("Hypothesis to be confirmed by the team:", 1)
     what = d2["is_is_not"][0]
     team = ", ".join(f"{m['name']} ({m['role']})" for m in d1)
+    # Known failure pattern: matched now, in Python, on the KB (leading signal + confirmed defect types).
+    state.ensure_suppliers()
+    lot_sum = ds.alert_summary(ev["lot_id"]) or {}
+    pat = kb.match(w["leading_signal"], lot_sum.get("defect_types") or {}, state.kb_entries(state.kb_key()))
+    fam = kb.family_of(lot_sum.get("defect_types") or {})
+    if pat:
+        used = (" Passed to the root-cause agent as context." if (ag.get("known_pattern") or {}).get("id") == pat["id"]
+                and mode == "live" else "")
+        pattern_html = (f'<p style="margin:8px 0 0;padding:12px 14px;border-radius:8px;background:#FFF6E5;'
+                        f'border:1px solid #F6D79B;font:14px/1.6 \'IBM Plex Sans\',sans-serif;color:#1B2230">'
+                        f'<b>Matched known pattern:</b> {escape(pat["label"])} ({escape(kb.seen_text(pat))}). '
+                        f'Most common root cause: {escape(pat["root_cause_category"])}; most common fix: '
+                        f'{escape(pat["corrective_action"])}.{used}</p>')
+    else:
+        pattern_html = (f'<p {P_}><b>Known pattern:</b> none in the knowledge base for '
+                        f'{escape(kb.pattern_label(w["leading_signal"], fam))}.</p>')
     html = [
         section("D1 · Team", [("", "template")],
                 f'<p {P_}>{escape(team)}</p>'),
@@ -195,11 +212,12 @@ with left, st.container(key="card-8d"):
                 f'<b>What is not:</b> {escape(what["is_not"])}</p>'),
         section("D3 · Interim containment", [("", "ledger")],
                 f'<p {P_}>{escape(d3["summary"])}</p><ul {P_}>{actions(d3["actions"])}</ul>'),
-        section("D4 · Root cause", [("timing", "ledger"), ("hypothesis", wb4)],
+        section("D4 · Root cause", [("timing", "ledger"), ("hypothesis", wb4), ("pattern", "KB · Python")],
                 f'<p {P_}>{escape(statement.strip())}</p>'
                 + (f'<p style="margin:8px 0 0;padding:12px 14px;border-radius:8px;background:#F4F5FF;'
                    f'font:14px/1.6 \'IBM Plex Sans\',sans-serif;color:#1B2230"><b>Hypothesis to confirm:</b> '
                    f'{escape(hyp.strip())}</p>' if hyp else "")
+                + pattern_html
                 + f'<ol {P_}>{"".join(f"<li>{escape(x)}</li>" for x in d4.get("five_why", []))}</ol>'
                 + f'<p {P_}><b>Escape point:</b> {escape(d4.get("escape_point", ""))}</p>'),
         section("D5 – D7 · Actions", [("", provenance(d5.get("written_by"), model)[0]),

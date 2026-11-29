@@ -29,8 +29,9 @@ def seeded_ledger(tmp_path_factory):
 
 
 @pytest.fixture
-def ledger(tmp_path, monkeypatch, seeded_ledger):
-    """A fresh ledger file per test: a copy of the session's seeded ledger."""
+def ledger(tmp_path, monkeypatch, seeded_ledger, suppliers):
+    """A fresh ledger file per test: a copy of the session's seeded ledger (and of the supplier
+    ledgers + KB, which the Complaints page reads for the known-pattern match)."""
     import shutil
     db = tmp_path / "ledger.db"
     shutil.copyfile(seeded_ledger, db)

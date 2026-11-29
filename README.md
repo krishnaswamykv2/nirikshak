@@ -16,7 +16,9 @@ pip install -r requirements.txt            # PyTorch: see the comment in require
 python -m nirikshak.simulate.shift --db outputs/ledger.db --fresh
 python -m nirikshak.drift.engine --db outputs/ledger.db
 
-# 2. Dashboard: Overview, Live inspection, Drift & sensors, Complaints & 8D, Evidence ledger
+# 2. Dashboard. Sidebar switch "Supplier": Overview, Live inspection, Drift & sensors, Complaints & 8D,
+#    Evidence ledger; "OEM": OEM view (suppliers, lots, quality passports), Failure patterns
+python -m nirikshak.oem.suppliers --fresh  # 4 simulated supplier ledgers + knowledge base (else built on first OEM visit)
 streamlit run app.py
 
 # 3. Agents CLI: complaint -> 8D PDF, with per-step timings
@@ -44,6 +46,46 @@ ledger facts.
 > section passed the guards, but each run had a reasoning error in the 5-Why chain (for example, attributing the
 > drift alert to vibration, or the missing PM check to the missing hold rule). Those are wording errors that the
 > number / ID / timing guards cannot catch, which is why a person reviews and signs every 8D.
+
+## OEM portal and quality passports
+
+`nirikshak/oem/suppliers.py` simulates four suppliers by running the same shift simulator with different seeds
+and scenarios, each into its own ledger file with its own hash chain (`outputs/suppliers/<a-d>/ledger.db`), and
+runs the drift engine on each. They are named "Demo supplier A–D (simulated)" everywhere:
+
+| Supplier | Scenario | Drift lot | Leading signal |
+|---|---|---|---|
+| Demo supplier A (simulated) | the Lot 47 case: fixture clamp wear (default simulator config, seed 47) | L47 | vib_rms |
+| Demo supplier B (simulated) | temperature drift, mostly thread damage (seed 12) | L14 | temp_c |
+| Demo supplier C (simulated) | clean shift (seed 30) | — | — |
+| Demo supplier D (simulated) | motor-current drift, mostly head / neck scratches (seed 61) | L63 | current_a |
+
+The simulator's `drift_signal` option picks the sensor that leads the fault; the default (vib_rms) produces the
+same shift as before. For each supplier with a drift, a simulated OEM complaint is investigated (template
+narrative, no LLM) and the 8D is signed by "Demo QE (simulated)". The 8D template narrative now follows the leading
+signal (`nirikshak/report/signal_templates.py`), so a temperature drift is not blamed on a clamp.
+
+A **quality passport** per lot (`nirikshak/oem/passport.py`) is computed from the supplier's ledger: parts
+inspected and whether every serial 1..N has a ledger row (100% inspection), PASS / REJECT, operator-confirmed
+defects, drift events, 8D status (none / draft / signed), the lot head hash, digests over the lot's `parts` and
+`labels` row hashes, and `verify_chain()` status. It exports as JSON and PDF. **Verify passport** recomputes it
+from the ledger: re-hashes every part row of the lot, verifies both chains and compares each count and digest
+(the OEM view can also verify an uploaded passport JSON). The **OEM view** page lists the suppliers (lots,
+100%-inspected, chain status, open drift alerts, open 8Ds, quality status) and each supplier's lots and passports.
+
+## Failure-pattern knowledge base
+
+`nirikshak/oem/kb.py`: an append-only `kb` table (`outputs/suppliers/kb.db`), hash-chained with the same rule as
+the ledger. Every signed 8D adds an entry: supplier, lot, 8D reference, leading signal, defect types, root-cause
+category, corrective action, date. Seeds, all marked synthetic: the four past 8Ds in
+`nirikshak/agents/kb/past_8d/` and the signed 8D of each simulated supplier with a drift (seven entries).
+
+Pattern matching is plain Python: entries are grouped by (leading signal, defect type), with MVTec classes and
+past-8D defect text mapped to one family (thread damage, scratch / burr, deformation). Each pattern has its case
+count (distinct supplier + lot), the suppliers it was seen at, and its most common root cause and fix. The
+**Failure patterns** page shows the patterns and their entries. On **Complaints & 8D**, the root cause shows
+"Matched known pattern: … (seen N times across M suppliers)", and the root-cause agent gets the matched pattern
+(label, root-cause category, fix; no counts) as context; its text is added to the past-case copy guard.
 
 ## Hosted demo (Streamlit Community Cloud)
 

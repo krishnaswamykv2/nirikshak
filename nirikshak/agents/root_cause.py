@@ -19,6 +19,7 @@ Rules:
 - why_steps_2_to_5: the system writes 5-Why step 1 from the ledger (given below as STEP 1). Write exactly 4 more short steps, each "Why ...? Because ...", continuing from step 1 down to a system cause (a missing check or rule). Step 2 asks why the leading signal rose, and answers with the machine (fixture, clamp, tooling).
 - escape_reason: 1-2 sentences on WHY defective parts got past the plant's controls (for example: no rule linked the drift alert to holding the lot, passed parts in the drift window were not quarantined, damaged parts scored below the reject threshold). Do not say when parts reached the customer (NOT KNOWN).
 - similar_case_id: the id of the past case that matches best, or "none".
+- KNOWN PATTERN (if given) was matched by the system in the knowledge base of signed 8Ds: same leading signal and defect type. Use it as a hint for the type of cause and fix only; the FACTS decide. Do not copy its wording, numbers or codes.
 Return JSON only."""
 
 
@@ -43,8 +44,16 @@ def _case_text(c: dict) -> str:
             f"root cause category: {c.get('root_cause_category')})\n{c['body']}")
 
 
-def messages(brief: dict, cases: list[dict]) -> list[dict]:
+def pattern_text(pattern: dict | None) -> str:
+    """KNOWN PATTERN block: matched in Python (nirikshak/oem/kb.py); no counts, so none can be copied."""
+    if not pattern:
+        return "(no known pattern for this leading signal and defect type)"
+    return (f"{pattern['label']}. Most common root-cause category: {pattern['root_cause_category']}. "
+            f"Most common corrective action: {pattern['corrective_action']}")
+
+
+def messages(brief: dict, cases: list[dict], pattern: dict | None = None) -> list[dict]:
     past = "\n\n".join(_case_text(c) for c in cases) or "(no past case with this leading signal)"
     user = (f"{prompt_facts(brief)}\n\nSTEP 1 (written by the system): {why_step1(brief)}\n\n"
-            f"PAST CASES:\n{past}\n\nWrite the D4 JSON.")
+            f"PAST CASES:\n{past}\n\nKNOWN PATTERN:\n{pattern_text(pattern)}\n\nWrite the D4 JSON.")
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]

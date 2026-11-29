@@ -125,7 +125,7 @@ def append_entry(conn: sqlite3.Connection, **fields) -> str:
 def verify_kb(conn: sqlite3.Connection) -> ChainReport:
     """Recompute every kb row hash and prev_hash link (same rule as verify_chain on the ledger)."""
     checked, failure = _verify_table(conn, "kb", KB_FIELDS, id_col="entry_id")
-    return failure or ChainReport(True, checked)
+    return failure if failure is not None else ChainReport(True, checked)    # ChainReport is falsy when broken
 
 
 def entries(conn: sqlite3.Connection) -> list[dict]:
@@ -251,3 +251,22 @@ def seen_text(p: dict) -> str:
     times = f"{p['n_cases']} time{'s' if p['n_cases'] != 1 else ''}"
     sup = f"{p['n_suppliers']} supplier{'s' if p['n_suppliers'] != 1 else ''}"
     return f"seen {times} across {sup}" + (" and the past 8D archive" if p["in_archive"] else "")
+
+
+def known_pattern(signal: str | None, defect_counts: dict[str, int], path: str | Path | None = None) -> dict | None:
+    """match() against the KB on disk; None if there is no match or the KB cannot be read."""
+    try:
+        conn = open_kb(path)
+        try:
+            return match(signal, defect_counts, entries(conn))
+        finally:
+            conn.close()
+    except (sqlite3.Error, OSError):
+        return None
+
+
+def pattern_brief(p: dict) -> dict:
+    """The part of a pattern that goes into an 8D / the agent prompt (no entry rows)."""
+    return {"id": p["id"], "label": p["label"], "seen": seen_text(p), "n_cases": p["n_cases"],
+            "n_suppliers": p["n_suppliers"], "root_cause_category": p["root_cause_category"],
+            "corrective_action": p["corrective_action"]}
