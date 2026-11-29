@@ -39,7 +39,16 @@ Without Ollama (hosted demo), or with `NIRIKSHAK_DEMO_REPLAY=1`, the narrative i
 run (`nirikshak/report/samples/lot47_8d_agents.json`). It is re-checked by the same guards and merged with fresh
 ledger facts.
 
-> **Current status (28 Nov 2026): the hosted demo shows the template narrative; live Gemma runs on the laptop.**
+> **Current status (29 Nov 2026): the hosted demo has the OEM portal and failure-pattern knowledge base, and shows
+> the template narrative; live Gemma runs on the laptop.**
+> The dashboard has two sections: Supplier (Overview, Live inspection, Drift & sensors, Complaints & 8D, Evidence
+> ledger) and OEM (OEM view with four simulated suppliers and per-lot quality passports, Failure patterns). The
+> knowledge base holds 7 synthetic seed entries (4 fictional past 8Ds, 3 template 8Ds of the simulated suppliers
+> that drift). 201 tests pass (`pytest`, fake LLM), and `scripts/check_demo.py` passes all seven pages on the
+> hosted bundle. The matched pattern now goes into the root-cause agent's prompt; that path is tested with the fake
+> LLM only and has not yet been run with live Gemma.
+>
+> Narrative (unchanged since 28 Nov):
 > The recorded run in the repo predates the current guards and is rejected by them, so the hosted demo falls back
 > to the sample 8D text (all facts, times and part IDs still from the ledger, and the PDF says so). It was not
 > re-recorded because no recent live run was fully correct on review: with gemma3:4b and gemma4:e2b, every
