@@ -64,12 +64,26 @@ def defect_classes():
     return ds.defect_classes()
 
 
+def demo_replay() -> bool:
+    """NIRIKSHAK_DEMO_REPLAY=1 (hosted demo): no LLM calls at all; Investigate uses the recorded run or template."""
+    return os.environ.get("NIRIKSHAK_DEMO_REPLAY") == "1"
+
+
 @st.cache_data(show_spinner=False, ttl=30)
 def llm_status() -> tuple[str, bool]:
-    """(model name, Ollama answers with the model installed). Short timeout: never blocks a page."""
+    """(model name, Ollama answers with the model installed). Short timeout: never blocks a page.
+
+    In demo replay mode Ollama is not contacted (returns not available)."""
     from nirikshak.agents.llm import OllamaClient
     c = OllamaClient()
-    return c.model, c.available(timeout=0.5)
+    return c.model, (False if demo_replay() else c.available(timeout=0.5))
+
+
+def footer() -> None:
+    """Dataset attribution + licence note; pages call it before any st.stop(), app.py after the page."""
+    from nirikshak.ui import theme
+    theme.footer("Images in the hosted demo are resized copies; image_sha256 in the ledger is the hash of the "
+                 "original file." if demo_replay() else "")
 
 
 def verify():

@@ -32,6 +32,7 @@ state.replay_state(TOTAL)
 
 if TOTAL == 0:
     st.warning("The ledger has no parts yet.")
+    state.footer()
     st.stop()
 
 

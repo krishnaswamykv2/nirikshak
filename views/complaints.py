@@ -34,9 +34,10 @@ def run_investigation():
     text = ss.complaint_text.strip()
     with st.status("Investigating the complaint…", expanded=True) as s:
         st.write("1 · Trace: parse the complaint, find the lot and its drift window in the ledger")
-        st.write("2 · Root cause: leading sensor, similar past 8Ds, hypothesis (Gemma)")
+        who = "recorded Gemma run or template, no LLM call" if state.demo_replay() else "Gemma"
+        st.write(f"2 · Root cause: leading sensor, similar past 8Ds, hypothesis ({who})")
         st.write("3 · Containment: suspect PASS parts and station rejects (Python)")
-        st.write("4 · Report: D1–D8 narrative (Gemma), guards, PDF")
+        st.write(f"4 · Report: D1–D8 narrative ({who}), guards, PDF")
         inv = ds.investigate(text, use_agents=True)
         if inv.report is None:
             s.update(label="No 8D: " + inv.note, state="error")
@@ -73,6 +74,12 @@ status = (pill(f"Signed by {R['signed_by']}", "ok", icon=theme.ICON_CHECK) if R 
 theme.header(f"Complaint {cmp_id} · received from OEM" if rep else "OEM complaint", "Complaint → 8D", status)
 
 # --- complaint input ---------------------------------------------------------------
+if state.demo_replay():
+    st.info("**Hosted demo, replay mode (NIRIKSHAK_DEMO_REPLAY=1): no Gemma / LLM call is made.** Investigate uses "
+            "the recorded Gemma run only for sections that pass today's guards against this ledger, otherwise the "
+            "sample 8D template text. Every fact (lot, drift window, times, part IDs, counts, chart, heatmaps) is "
+            "computed from the ledger by Python. The note under the draft says which narrative was used. "
+            "On the laptop, the same button runs Gemma locally via Ollama.", icon=":material/info:")
 with st.container(key="card-complaint-in"):
     c = st.columns([5, 1], vertical_alignment="bottom")
     c[0].text_input("Complaint text", key="complaint_text")
@@ -85,6 +92,7 @@ if ss.get("investigate"):
 if ss.inv_msg:
     st.warning(ss.inv_msg)
 if rep is None:
+    state.footer()
     st.stop()
 
 ag = rep.get("agents") or {}
@@ -218,7 +226,8 @@ with right:
                 f'{"intact" if ev["ledger"]["chain_ok"] else "BROKEN"} at draft time</div>')
 
     with st.container(key="card-signoff"):
-        st.html('<div class="lbl">Engineer sign-off</div><p class="sec" style="margin:8px 0 0">Gemma drafts, Python '
+        drafts = "The template (no LLM in this demo) drafts" if state.demo_replay() else "Gemma drafts"
+        st.html(f'<div class="lbl">Engineer sign-off</div><p class="sec" style="margin:8px 0 0">{drafts}, Python '
                 'guarantees every number, a person approves. Nothing goes to the OEM automatically.</p>')
         if R["signed_by"]:
             st.html(f'<div style="display:flex;align-items:center;gap:8px;font:600 13px \'IBM Plex Sans\',sans-serif;'

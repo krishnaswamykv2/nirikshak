@@ -23,7 +23,6 @@ import hashlib
 import json
 from pathlib import Path
 
-from sklearn.metrics import roc_auc_score
 
 REPO = Path(__file__).resolve().parents[2]
 RECIPES_DIR = Path(__file__).resolve().parent / "recipes"
@@ -56,6 +55,7 @@ def sha256_file(path: Path) -> str:
 
 
 def build(category: str, model: str, ckpt: str, scores_csv: Path) -> dict:
+    from sklearn.metrics import roc_auc_score     # here, not at top: the dashboard / hosted demo has no sklearn
     rows = list(csv.DictReader(scores_csv.open()))
     scores = [float(r["score"]) for r in rows]
     labels = [int(r["true_label"]) for r in rows]

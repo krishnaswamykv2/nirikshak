@@ -240,16 +240,32 @@ def nice(name: str | None) -> str:
     return (name or "—").replace("_", " ").capitalize()
 
 
-def sidebar(model_line: str, llm_line: str, llm_ok: bool) -> None:
+def sidebar(model_line: str, llm_line: str, llm_ok: bool, status: str | None = None,
+            where: str = "Offline · on-site only") -> None:
     with st.sidebar:
         html(f'<div class="nk-brand">{_LOGO}<div><div class="t">NIRIKSHAK</div>'
              f'<div class="s">AI quality engineer</div></div></div>')
         for path, (title, icon) in PAGES.items():
             st.page_link(path, label=title, icon=icon)
-        html(f'<div class="nk-foot"><div class="on"><i></i>Offline · on-site only</div>'
+        status = status or ("Ollama ready" if llm_ok else "Ollama not running: recorded run")
+        html(f'<div class="nk-foot"><div class="on"><i></i>{escape(where)}</div>'
              f'<div class="m">{escape(model_line)}<br>{escape(llm_line)}</div>'
              f'<div class="on{"" if llm_ok else " off"}" style="font-weight:500"><i></i>'
-             f'{"Ollama ready" if llm_ok else "Ollama not running: recorded run"}</div></div>')
+             f'{escape(status)}</div></div>')
+
+
+DATA_ATTRIBUTION = (
+    'Images: <a href="https://www.mvtec.com/company/research/datasets/mvtec-ad" target="_blank">MVTec AD</a> '
+    "(screw), © MVTec Software GmbH, licensed "
+    '<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a>. '
+    "Bergmann et al., “MVTec AD: A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection”, CVPR 2019. "
+    "Scores and heatmaps are derived from it. Non-commercial prototype.")
+
+
+def footer(extra: str = "") -> None:
+    """Dataset attribution and licence note, at the bottom of every page."""
+    html(f'<div class="sec" style="margin-top:32px;padding-top:12px;border-top:1px solid #E3E7EE;font-size:12px">'
+         f'{DATA_ATTRIBUTION}{(" " + escape(extra)) if extra else ""}</div>')
 
 
 def active_nav(path: str) -> None:

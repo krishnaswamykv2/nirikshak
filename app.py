@@ -26,10 +26,16 @@ page = st.navigation(pages, position="hidden")
 
 rec = state.recipe()
 model, llm_ok = state.llm_status()
-theme.sidebar(f"{theme.model_name(rec['model'])} · {rec['station_recipe']}", f"{model} via Ollama", llm_ok)
+model_line = f"{theme.model_name(rec['model'])} · {rec['station_recipe']}"
+if state.demo_replay():
+    theme.sidebar(model_line, "Demo replay: precomputed scores, no LLM calls", False,
+                  status="Investigate: recorded run or template", where="Hosted demo")
+else:
+    theme.sidebar(model_line, f"{model} via Ollama", llm_ok)
 theme.active_nav(next(p for p, (t, _) in theme.PAGES.items() if t == page.title))
 
 if ENGINE_ERROR:
     st.error(f"Drift engine did not run: {ENGINE_ERROR}")
 
 page.run()
+state.footer()

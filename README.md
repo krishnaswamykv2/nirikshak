@@ -45,6 +45,20 @@ ledger facts.
 > drift alert to vibration, or the missing PM check to the missing hold rule). Those are wording errors that the
 > number / ID / timing guards cannot catch, which is why a person reviews and signs every 8D.
 
+## Hosted demo (Hugging Face Space)
+
+```bash
+python scripts/build_space.py              # regenerates hf_space/ (git-ignored), ~28 MB
+cd hf_space && python ../scripts/check_space.py   # smoke test: all five pages + Investigate, no network
+```
+
+`hf_space/` is a Docker-SDK Space for the free CPU basic tier: the dashboard code, a slim `requirements.txt`
+(no torch, anomalib, CUDA or Ollama), a ledger built fresh from one simulated shift (`demo/ledger.db`), and only
+the 49 MVTec AD screw test images and 49 heatmaps that shift uses, resized to 768 px. It runs with
+`NIRIKSHAK_DEMO_REPLAY=1`: no model and no LLM calls; Investigate uses the recorded Gemma run where it passes
+the current guards, else the template, and the page says so. The Space README and the dashboard footer carry
+the MVTec AD attribution and the CC BY-NC-SA 4.0 note.
+
 ## Measured results
 
 | What | Result | Source |

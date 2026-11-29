@@ -28,7 +28,8 @@ lots = list(dict.fromkeys(P["lot_id"]))
 shifts = "/".join(sorted(P["shift"].unique()))
 chain = (pill(f"Ledger chain intact · {v.rows_checked} rows", "ok", icon=theme.ICON_CHECK) if v.ok
          else pill(f"Ledger chain broken at {v.first_bad_part}", "bad"))
-agents = pill("Agents ready", "info") if llm_ok else pill("Agents: recorded Gemma run", "neutral")
+agents = (pill("Demo replay · no LLM", "neutral") if state.demo_replay()
+          else pill("Agents ready", "info") if llm_ok else pill("Agents: recorded Gemma run", "neutral"))
 theme.header(f"Shift {shifts} · {len(lots)} lots · simulated replay", "Quality overview", chain + agents)
 
 # --- amber drift banner ------------------------------------------------------------

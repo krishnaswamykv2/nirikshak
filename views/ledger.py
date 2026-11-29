@@ -32,6 +32,7 @@ with h[1].container(key="dark"):
 
 if len(P) == 0:
     st.warning("The ledger has no parts yet.")
+    state.footer()
     st.stop()
 
 # --- chain status + tamper demo -------------------------------------------------------

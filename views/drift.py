@@ -31,6 +31,7 @@ theme.header(f"Drift engine · rolling mean of {ds.engine.DriftConfig().window} 
 
 if len(P) == 0 or D["baseline_mean"] is None:
     st.warning("Not enough PASS parts in the ledger for a drift baseline.")
+    state.footer()
     st.stop()
 
 
