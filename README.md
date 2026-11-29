@@ -7,6 +7,23 @@ and drafts an evidence-backed 8D report in minutes, all on a local machine with 
 > Hackathon prototype (BUILD 2036, TiE Global Summit 2026). The shift is simulated: it replays real PatchCore
 > results on MVTec AD screw images; sensor readings and the drift scenario are synthetic.
 
+**Live demo:** <https://nirikshak.streamlit.app> (hosted replay, no LLM; works in Chrome/Opera)
+**Video:** TBD
+
+## Architecture
+
+![Nirikshak architecture: edge station, hash-chained Quality Ledger and drift engine, agent layer, dashboard](docs/architecture.png)
+
+Source: [docs/architecture.svg](docs/architecture.svg).
+
+## Real vs simulated
+
+| Layer | Real | Simulated |
+|---|---|---|
+| Inspection | MVTec AD screw images, PatchCore scores and heatmaps | Sensor readings (vibration, current, temperature) |
+| Evidence and drift | Quality Ledger and SHA-256 hash chain, drift engine | Drift scenario (shift timeline, injected fault) |
+| Response | Agents (local Gemma via Ollama, Python guards) | Demo suppliers A–D, OEM complaints, seed 8Ds |
+
 ## Run
 
 ```bash

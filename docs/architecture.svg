@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="920" viewBox="0 0 1600 920" font-family="Inter, DejaVu Sans, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d3557"/></marker>
+    <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marker>
+    <style>
+      .t{font-size:30px;font-weight:700;fill:#1d3557}
+      .st{font-size:17px;fill:#6c757d}
+      .zh{font-size:19px;font-weight:700;fill:#1d3557;letter-spacing:.3px}
+      .zs{font-size:14px;fill:#6c757d}
+      .bh{font-size:17px;font-weight:600;fill:#212529}
+      .bs{font-size:14px;fill:#495057}
+      .m{font-size:13px;font-weight:600;fill:#2b8a3e}
+      .zone{fill:#f8f9fa;stroke:#dee2e6;stroke-width:1.5}
+      .box{fill:#fff;stroke:#adb5bd;stroke-width:1.5}
+      .core{fill:#e7f1fb;stroke:#1d3557;stroke-width:2}
+      .ag{fill:#fff4e6;stroke:#d9480f;stroke-width:1.5}
+      .ln{stroke:#1d3557;stroke-width:2;fill:none;marker-end:url(#a)}
+      .lo{stroke:#d9480f;stroke-width:2.2;fill:none;marker-end:url(#o)}
+      .lg{font-size:14px;fill:#495057}
+    </style>
+  </defs>
+  <rect width="1600" height="920" fill="#fff"/>
+  <text x="40" y="52" class="t">Nirikshak architecture</text>
+  <text x="40" y="80" class="st">Everything runs on-site. The edge station writes every part to the Quality Ledger; the drift engine and the agents only reason from what the ledger holds.</text>
+
+  <!-- zones -->
+  <rect x="30" y="110" width="440" height="610" rx="14" class="zone"/>
+  <text x="52" y="142" class="zh">1 · SEE  —  edge station</text>
+  <text x="52" y="162" class="zs">Raspberry Pi 4B target · every part, about 1 s</text>
+
+  <rect x="560" y="110" width="440" height="610" rx="14" class="zone"/>
+  <text x="582" y="142" class="zh">2 · REMEMBER  +  3 · UNDERSTAND</text>
+  <text x="582" y="162" class="zs">SQLite ledger · Python drift engine</text>
+
+  <rect x="1090" y="110" width="480" height="610" rx="14" class="zone"/>
+  <text x="1112" y="142" class="zh">4 · RESPOND  —  agent layer</text>
+  <text x="1112" y="162" class="zs">Gemma 3 4B via Ollama · fully offline</text>
+
+  <!-- zone 1 -->
+  <rect x="60" y="190" width="380" height="80" rx="10" class="box"/>
+  <text x="80" y="222" class="bh">Camera + IR trigger + LED light</text>
+  <text x="80" y="246" class="bs">image of each part as it arrives</text>
+
+  <rect x="60" y="310" width="380" height="110" rx="10" class="box"/>
+  <text x="80" y="342" class="bh">PatchCore anomaly model</text>
+  <text x="80" y="366" class="bs">trained on good parts only · score + heatmap</text>
+  <text x="80" y="390" class="bs">recipe per part type (threshold)</text>
+  <text x="80" y="410" class="m">AUROC 0.967 · pixel 0.989 (MVTec screw)</text>
+
+  <rect x="60" y="460" width="380" height="80" rx="10" class="box"/>
+  <text x="80" y="492" class="bh">PASS / REJECT</text>
+  <text x="80" y="516" class="bs">reject servo, LEDs, buzzer (Arduino)</text>
+
+  <rect x="60" y="580" width="380" height="110" rx="10" class="box"/>
+  <text x="80" y="612" class="bh">Machine sensors</text>
+  <text x="80" y="636" class="bs">vibration RMS · motor current · temperature</text>
+  <text x="80" y="660" class="bs">read at every capture</text>
+
+  <path d="M250 270 V306" class="ln"/>
+  <path d="M250 420 V456" class="ln"/>
+
+  <!-- zone 2 -->
+  <rect x="590" y="190" width="380" height="250" rx="10" class="core"/>
+  <text x="610" y="222" class="bh">Quality Ledger</text>
+  <text x="610" y="246" class="bs">parts: image hash, score, verdict, lot,</text>
+  <text x="610" y="266" class="bs">shift, heatmap, vibration, current, temp</text>
+  <text x="610" y="296" class="bs">labels: operator real defect / false alarm</text>
+  <text x="610" y="320" class="bs">alerts · complaints · reports_8d</text>
+  <text x="610" y="356" class="bh" style="font-size:15px">SHA-256 hash chain, row to row</text>
+  <text x="610" y="380" class="bs">verify_chain() finds any edited</text>
+  <text x="610" y="400" class="bs">or deleted record</text>
+  <text x="610" y="426" class="m">append-only · labels in their own chain</text>
+
+  <rect x="590" y="500" width="380" height="190" rx="10" class="box"/>
+  <text x="610" y="532" class="bh">Drift engine</text>
+  <text x="610" y="556" class="bs">rolling score of PASS parts + CUSUM</text>
+  <text x="610" y="580" class="bs">which sensor moved first, and when</text>
+  <text x="610" y="604" class="bs">refuses to run if the chain is broken</text>
+  <text x="610" y="636" class="m">alert before first real defect: 10/10 runs</text>
+  <text x="610" y="658" class="m">median 19.2 min warning · 0 false alerts</text>
+
+  <!-- edge → ledger -->
+  <path d="M440 500 C 510 500, 520 300, 586 300" class="ln"/>
+  <path d="M440 635 C 515 635, 520 330, 586 330" class="ln"/>
+  <text x="478" y="222" class="lg">every</text><text x="478" y="240" class="lg">part</text>
+  <!-- ledger ↔ drift -->
+  <path d="M740 440 V496" class="ln"/>
+  <path d="M840 500 V444" class="ln"/>
+  <text x="852" y="476" class="lg">alert</text>
+  <text x="652" y="476" class="lg">scores</text>
+
+  <!-- zone 3 -->
+  <rect x="1120" y="190" width="420" height="70" rx="10" class="ag"/>
+  <text x="1140" y="222" class="bh">OEM complaint</text>
+  <text x="1140" y="245" class="bs">"Lot 47: 3 screws with damaged threads"</text>
+
+  <rect x="1120" y="290" width="200" height="90" rx="10" class="ag"/>
+  <text x="1138" y="322" class="bh">Trace</text>
+  <text x="1138" y="346" class="bs">lot, defect,</text>
+  <text x="1138" y="366" class="bs">drift window</text>
+
+  <rect x="1340" y="290" width="200" height="90" rx="10" class="ag"/>
+  <text x="1358" y="322" class="bh">Root cause</text>
+  <text x="1358" y="346" class="bs">leading signal +</text>
+  <text x="1358" y="366" class="bs">similar past 8D</text>
+
+  <rect x="1120" y="410" width="200" height="90" rx="10" class="ag"/>
+  <text x="1138" y="442" class="bh">Containment</text>
+  <text x="1138" y="466" class="bs">exact part IDs</text>
+  <text x="1138" y="486" class="bs">to quarantine</text>
+
+  <rect x="1340" y="410" width="200" height="90" rx="10" class="ag"/>
+  <text x="1358" y="442" class="bh">Report</text>
+  <text x="1358" y="466" class="bs">D1 to D8 draft</text>
+  <text x="1358" y="486" class="bs">with evidence</text>
+
+  <rect x="1120" y="530" width="420" height="70" rx="10" class="box"/>
+  <text x="1140" y="560" class="bh" style="font-size:15px">Python owns every fact · LLM writes narrative only</text>
+  <text x="1140" y="584" class="bs">guards reject numbers or part IDs not in the ledger</text>
+
+  <rect x="1120" y="620" width="420" height="70" rx="10" class="core"/>
+  <text x="1140" y="650" class="bh">8D PDF draft → human sign-off</text>
+  <text x="1140" y="674" class="m">complaint to PDF in under 1 min on a laptop</text>
+
+  <path d="M1330 260 V286" class="lo"/>
+  <path d="M1320 335 H1336" class="lo"/>
+  <path d="M1440 380 C 1440 395, 1220 390, 1220 406" class="lo"/>
+  <path d="M1320 455 H1336" class="lo"/>
+  <path d="M1440 500 V526" class="lo"/>
+  <path d="M1330 600 V616" class="lo"/>
+
+  <!-- ledger → agents -->
+  <path d="M970 260 C 1040 260, 1050 335, 1116 335" class="lo"/>
+  <text x="1004" y="212" class="lg">facts, parts,</text>
+  <text x="1004" y="230" class="lg">heatmaps</text>
+  <path d="M1116 655 C 1040 655, 1040 330, 974 330" class="ln" stroke-dasharray="6 5"/>
+  <text x="1006" y="700" class="lg">stores the</text><text x="1006" y="718" class="lg">unsigned 8D</text>
+
+  <!-- dashboard -->
+  <rect x="30" y="750" width="1540" height="80" rx="14" fill="#1d3557"/>
+  <text x="60" y="785" style="font-size:19px;font-weight:700;fill:#fff">Streamlit dashboard</text>
+  <text x="60" y="812" style="font-size:15px;fill:#dee2e6">live verdict feed · drift chart and alerts · Verify ledger button · Investigate a complaint · download the 8D PDF</text>
+
+  <!-- legend -->
+  <path d="M40 870 H90" class="ln"/><text x="100" y="875" class="lg">inspection loop (every part)</text>
+  <path d="M340 870 H390" class="lo"/><text x="400" y="875" class="lg">complaint loop (on an OEM complaint)</text>
+  <text x="720" y="875" class="m">green = measured on our own runs</text>
+  <text x="1010" y="875" class="lg">Prototype: real MVTec images and scores; shift timeline and sensors simulated.</text>
+</svg>
