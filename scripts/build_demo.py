@@ -1,19 +1,22 @@
-"""Build hf_space/: a self-contained Hugging Face Space (Docker SDK, CPU basic) for the dashboard demo.
+"""Build streamlit_demo/: a self-contained folder for Streamlit Community Cloud (the hosted dashboard demo).
 
-    python scripts/build_space.py              # regenerates hf_space/ from the repo
-    python scripts/build_space.py --size 512   # longest image side in the bundle (default 768)
+    python scripts/build_demo.py              # regenerates streamlit_demo/ from the repo
+    python scripts/build_demo.py --size 512   # longest image side in the bundle (default 768)
 
-What goes in:
+What goes in (app.py at the root, so Streamlit Cloud's main file path is just "app.py"):
   * the dashboard code (app.py, views/, nirikshak/ without the training / export scripts),
     .streamlit/config.toml, static/ (self-hosted OFL fonts), bench/drift_seeds.csv;
   * demo/ledger.db: one simulated shift (default SimConfig, seed 47) + drift engine alerts,
     built fresh here with the repo's own simulate_shift() and engine.run(), chain verified;
   * only the MVTec AD screw test images and PatchCore heatmaps that this shift's ledger rows
     point to, resized (same relative paths as in the ledger, so no ledger row changes);
-  * README.md (Space front-matter, attribution, licence), Dockerfile, slim requirements.txt.
+  * README.md (attribution, licence), slim requirements.txt, .gitignore.
 
-The Space runs with NIRIKSHAK_DEMO_REPLAY=1: no model, no torch, no Ollama, no LLM calls.
-Needs the repo's data/ (MVTec AD) and outputs/screw/ (heatmaps from infer.py) on this machine.
+No secrets or env vars are needed: app.py sees demo/ledger.db and defaults to NIRIKSHAK_DEMO_REPLAY=1
+and NIRIKSHAK_DB=demo/ledger.db (no model, no torch, no Ollama, no LLM calls).
+
+The folder is its own git repo (pushed to the demo GitHub repo); a rebuild keeps .git/ and replaces
+everything else. Needs the repo's data/ (MVTec AD) and outputs/screw/ (heatmaps from infer.py).
 """
 from __future__ import annotations
 
@@ -26,7 +29,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-MARKER = ".built_by_build_space"
+MARKER = ".built_by_build_demo"
+KEEP = {MARKER, ".git"}
 SKIP_INSPECT = {"train.py", "infer.py", "evaluate.py", "export_int8.py", "download_data.py", "teach.py"}
 CODE = ["app.py", "views", "nirikshak", ".streamlit/config.toml", "static", "bench/drift_seeds.csv"]
 DB_REL = "demo/ledger.db"
@@ -44,57 +48,17 @@ jsonschema==4.26.0
 pillow==13.0.0
 """
 
-DOCKERFILE = f"""\
-# Hugging Face Space, Docker SDK (CPU basic). Streamlit dashboard in demo replay mode.
-FROM python:3.11-slim
-
-# Spaces run the container as user 1000; files must be owned by it (the app writes 8D drafts to demo/).
-RUN useradd -m -u 1000 user
-USER user
-ENV HOME=/home/user \\
-    PATH=/home/user/.local/bin:$PATH \\
-    PYTHONUNBUFFERED=1 \\
-    MPLBACKEND=Agg \\
-    MPLCONFIGDIR=/tmp/matplotlib \\
-    NIRIKSHAK_DEMO_REPLAY=1 \\
-    NIRIKSHAK_DB=/home/user/app/{DB_REL}
-WORKDIR $HOME/app
-
-COPY --chown=user requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
-
-COPY --chown=user . .
-
-EXPOSE 7860
-CMD ["streamlit", "run", "app.py", "--server.port=7860", "--server.address=0.0.0.0", "--server.headless=true"]
-"""
-
-GITATTRIBUTES = """\
-*.png filter=lfs diff=lfs merge=lfs -text
-*.db filter=lfs diff=lfs merge=lfs -text
-*.ttf filter=lfs diff=lfs merge=lfs -text
-"""
-
-DOCKERIGNORE = f"""\
-**/__pycache__
+GITIGNORE = f"""\
+__pycache__/
+*.pyc
 {MARKER}
+# written at runtime by Investigate (8D PDF + drift chart next to the ledger)
+demo/8D_*
 """
 
 
 def readme(stats: dict) -> str:
     return f"""\
----
-title: Nirikshak
-emoji: 🔍
-colorFrom: indigo
-colorTo: gray
-sdk: docker
-app_port: 7860
-pinned: false
-license: cc-by-nc-sa-4.0
-short_description: AI quality engineer for MSME suppliers (replay demo)
----
-
 # Nirikshak: AI quality engineer for auto-component MSMEs (hosted demo)
 
 Hackathon prototype (BUILD 2036, TiE Global Summit 2026). On the shop floor Nirikshak runs fully offline: it
@@ -102,25 +66,39 @@ inspects every part with an anomaly model, keeps a hash-chained evidence ledger,
 before rejects start, and drafts an evidence-backed 8D report for an OEM complaint with a local LLM (Gemma via
 Ollama).
 
-**This Space is a replay demo on free CPU hardware.** It has no anomaly model and no LLM:
+**This is a replay demo for Streamlit Community Cloud.** It has no anomaly model and no LLM:
 
 - The ledger (`{DB_REL}`) is one simulated shift, built in advance: {stats['parts']} parts in lots
   {stats['lots']}, {stats['labels']} operator labels, {stats['alerts']} drift alert(s). Each part replays a real
   PatchCore result (score, image hash, heatmap) on an MVTec AD screw test image. Sensor readings and the drift
-  scenario are synthetic. The ledger, the drift engine and `verify_chain()` run for real in this Space.
-- `NIRIKSHAK_DEMO_REPLAY=1`: no Gemma / LLM call is made. **Investigate** uses the recorded Gemma run only for
-  sections that pass the current guards against this ledger, otherwise the sample 8D template text. All facts
-  in the 8D (lot, drift window, times, part IDs, counts, chart, heatmaps) are computed from the ledger by
-  Python. The page and the PDF say which narrative was used.
+  scenario are synthetic. The ledger, the drift engine and `verify_chain()` run for real in the app.
+- Replay mode switches on by itself: when `demo/ledger.db` is present, `app.py` defaults to
+  `NIRIKSHAK_DEMO_REPLAY=1` and `NIRIKSHAK_DB=demo/ledger.db` (no secrets needed). No Gemma / LLM call is made.
+  **Investigate** uses the recorded Gemma run only for sections that pass the current guards against this
+  ledger, otherwise the sample 8D template text. All facts in the 8D (lot, drift window, times, part IDs,
+  counts, chart, heatmaps) are computed from the ledger by Python. The page and the PDF say which narrative
+  was used.
 - Images are resized copies (longest side {stats['size']} px) of the {stats['images']} test images and
   {stats['heatmaps']} heatmaps this shift uses. `image_sha256` in the ledger is the hash of the original file.
-- Complaints, 8D drafts and sign-offs you make here are written to the Space's local disk, are visible to other
-  visitors of the same running Space, and are lost when it restarts.
+- Complaints, 8D drafts and sign-offs made in the hosted app are written to its local disk, are shared by
+  everyone using the same running app, and are lost when it restarts.
 
 Pages: Overview · Live inspection · Drift & sensors · Complaints & 8D · Evidence ledger.
 
-Built by `scripts/build_space.py` in the project repository; measured results and the full offline setup are in
-the repository README.
+## Run
+
+Streamlit Community Cloud: main file path `app.py`; Python 3.11 (Advanced settings; the app is tested on 3.11).
+
+Locally:
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+This folder is generated by `scripts/build_demo.py` in the main project repository
+(<https://github.com/krishnaswamykv2/nirikshak>); measured results and the full offline setup are there.
+Do not edit it by hand.
 
 ## Data licence and attribution
 
@@ -129,7 +107,7 @@ The images are from the **MVTec AD** dataset (screw category), © MVTec Software
 **Creative Commons Attribution-NonCommercial-ShareAlike 4.0** (CC BY-NC-SA 4.0,
 <https://creativecommons.org/licenses/by-nc-sa/4.0/>). The bundled copies are resized; the anomaly scores and
 heatmaps are derived from it. This demo is **non-commercial** and, as required by ShareAlike, the bundled
-images and derived heatmaps are shared under the same licence.
+images (`data/`) and derived heatmaps (`outputs/`) are shared under the same licence.
 
 Paul Bergmann, Michael Fauser, David Sattlegger, Carsten Steger. "MVTec AD — A Comprehensive Real-World Dataset
 for Unsupervised Anomaly Detection". IEEE/CVF CVPR 2019.
@@ -202,26 +180,27 @@ def _bundle_images(db: Path, out: Path, size: int) -> tuple[int, int]:
 
 
 def _size_mb(path: Path) -> float:
-    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) / 1e6
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file() and ".git" not in f.parts) / 1e6
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", type=Path, default=ROOT / "hf_space")
+    ap.add_argument("--out", type=Path, default=ROOT / "streamlit_demo")
     ap.add_argument("--size", type=int, default=768, help="longest image side in px (default 768)")
     args = ap.parse_args()
     out = args.out.resolve()
 
-    if out.exists() and any(out.iterdir()):
+    if out.exists() and any(p.name not in KEEP for p in out.iterdir()):
         if not (out / MARKER).exists():
             raise SystemExit(f"{out} is not empty and was not made by this script ({MARKER} missing); "
                              f"not deleting it.")
-        # Empty it but keep the folder itself (a shell or server whose cwd is hf_space/ would block rmtree).
+        # Empty it but keep the folder itself and its .git (a shell or server whose cwd is the folder
+        # would block rmtree; the folder is its own git repo).
         for child in out.iterdir():
-            if child.name != MARKER:
+            if child.name not in KEEP:
                 shutil.rmtree(child) if child.is_dir() else child.unlink()
     out.mkdir(parents=True, exist_ok=True)
-    (out / MARKER).write_text("Generated by scripts/build_space.py; rebuilt (deleted) on every run.\n")
+    (out / MARKER).write_text("Generated by scripts/build_demo.py; rebuilt (deleted, except .git) on every run.\n")
 
     _copy_code(out)
     stats = _build_ledger(out / DB_REL)
@@ -229,12 +208,10 @@ def main() -> None:
     stats.update(images=n_img, heatmaps=n_heat, size=args.size)
 
     (out / "README.md").write_text(readme(stats), encoding="utf-8")
-    (out / "Dockerfile").write_text(DOCKERFILE, encoding="utf-8")
     (out / "requirements.txt").write_text(REQUIREMENTS, encoding="utf-8")
-    (out / ".gitattributes").write_text(GITATTRIBUTES, encoding="utf-8")
-    (out / ".dockerignore").write_text(DOCKERIGNORE, encoding="utf-8")
+    (out / ".gitignore").write_text(GITIGNORE, encoding="utf-8")
 
-    print(f"hf_space built at {out}")
+    print(f"streamlit_demo built at {out}")
     print(f"  ledger: {stats['parts']} parts, {stats['labels']} labels, {stats['alerts']} alert(s), "
           f"chain verified ({stats['rows_checked']} rows)")
     print(f"  images: {n_img} test images + {n_heat} heatmaps, longest side {args.size} px")
