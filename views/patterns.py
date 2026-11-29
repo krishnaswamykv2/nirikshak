@@ -75,7 +75,7 @@ with st.container(key="card-patterns"):
                    f'<td class="sec">{escape(where)}</td><td>{escape(p["root_cause_category"])} '
                    f'<span class="sec">({p["root_cause_n"]}/{p["n_entries"]})</span></td>'
                    f'<td class="sec" style="max-width:340px">{escape(p["corrective_action"])}</td>'
-                   f'<td>{escape(p["last_date"])}</td></tr>')
+                   f'<td style="white-space:nowrap">{escape(p["last_date"])}</td></tr>')
     st.html('<div class="tscroll" style="margin:0 -20px"><table class="nk" style="min-width:900px"><thead><tr>'
             '<th>Pattern</th><th>Seen</th><th>Suppliers</th><th>Most common root cause</th><th>Most common fix</th>'
             f'<th>Last seen</th></tr></thead><tbody>{"".join(trs)}</tbody></table></div>')
@@ -90,14 +90,14 @@ if P:
     with st.container(key="card-pattern-detail"):
         st.html(f'<div class="nk-head"><div><div class="lbl">Pattern</div><div style="font:800 24px Archivo,sans-serif;'
                 f'margin-top:6px">{escape(P["label"])}</div><div class="sec" style="margin-top:4px">'
-                f'{escape(kb.seen_text(P).capitalize())} · first {escape(P["first_date"])} · last '
+                f'{escape(kb.seen_text(P)[:1].upper() + kb.seen_text(P)[1:])} · first {escape(P["first_date"])} · last '
                 f'{escape(P["last_date"])}</div></div><div class="nk-pills">'
                 f'{pill("Root cause: " + P["root_cause_category"], "info")}'
                 f'{pill(str(P["n_synthetic"]) + " of " + str(P["n_entries"]) + " synthetic", "neutral")}</div></div>')
         trs = []
         for e in P["entries"]:
             src = pill("synthetic seed", "neutral", small=True) if e["synthetic"] else pill("signed here", "ok", small=True)
-            trs.append(f'<tr><td>{escape(e["entry_id"])}</td><td>{escape(e["date"])}</td>'
+            trs.append(f'<tr><td>{escape(e["entry_id"])}</td><td style="white-space:nowrap">{escape(e["date"])}</td>'
                        f'<td style="font-family:\'IBM Plex Sans\',sans-serif">{escape(e["supplier"])}</td>'
                        f'<td>{escape(e["lot_id"] or "—")}</td><td>{escape(e["report_ref"])}</td>'
                        f'<td class="sec">{escape(e["defect_types"])}</td><td>{escape(e["root_cause_category"])}</td>'

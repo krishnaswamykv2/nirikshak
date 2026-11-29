@@ -82,7 +82,10 @@ html,body,.stApp{font-feature-settings:"tnum" 1}
 .st-key-nav_section{padding:0 6px 14px}
 .st-key-nav_section [data-testid="stButtonGroup"]{width:100%}
 .st-key-nav_section [data-testid="stButtonGroup"]>div{width:100%;display:flex}
-.st-key-nav_section [data-testid="stButtonGroup"] button{flex:1 1 0;background:#151B2E;border-color:#252D45;min-height:34px}
+.st-key-nav_section [data-testid="stButtonGroup"] button{flex:1 1 auto;min-width:max-content;padding:4px 12px;
+  background:#151B2E;border-color:#252D45;min-height:34px}
+.st-key-nav_section [data-testid="stButtonGroup"] button :is(p,div,span){overflow:visible;text-overflow:clip;
+  white-space:nowrap;max-width:none}
 .st-key-nav_section [data-testid="stButtonGroup"] button p{color:#AEB6C8;font-size:12px}
 .st-key-nav_section [data-testid="stButtonGroup"] button[data-selected="true"]{background:#3B3FD8 !important;
   border-color:#3B3FD8 !important}

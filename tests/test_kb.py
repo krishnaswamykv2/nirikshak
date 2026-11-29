@@ -168,3 +168,4 @@ def test_failure_patterns_page(ledger):
     at.session_state["kb_pattern"] = "Temperature + thread damage"
     at.run()
     assert not at.exception and "8D-2026-003" in html_text(at)
+    assert "past 8D archive" in html_text(at) and "past 8d archive" not in html_text(at)
