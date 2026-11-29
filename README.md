@@ -91,7 +91,7 @@ count (distinct supplier + lot), the suppliers it was seen at, and its most comm
 
 ```bash
 python scripts/build_demo.py                      # regenerates streamlit_demo/ (git-ignored here), ~28 MB
-python scripts/check_demo.py streamlit_demo       # smoke test: all five pages + Investigate, no network
+python scripts/check_demo.py streamlit_demo       # smoke test: all seven pages + Investigate, no network
 ```
 
 `streamlit_demo/` is its own git repo, pushed to <https://github.com/krishnaswamykv2/nirikshak-demo> and

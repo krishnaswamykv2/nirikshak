@@ -8,7 +8,9 @@ What goes in (app.py at the root, so Streamlit Cloud's main file path is just "a
     .streamlit/config.toml, static/ (self-hosted OFL fonts), bench/drift_seeds.csv;
   * demo/ledger.db: one simulated shift (default SimConfig, seed 47) + drift engine alerts,
     built fresh here with the repo's own simulate_shift() and engine.run(), chain verified;
-  * only the MVTec AD screw test images and PatchCore heatmaps that this shift's ledger rows
+  * demo/suppliers/: the four simulated supplier ledgers (Demo supplier A-D) and the failure-pattern
+    knowledge base (kb.db), built with nirikshak.oem.suppliers.build(), every chain verified;
+  * only the MVTec AD screw test images and PatchCore heatmaps that these ledgers' rows
     point to, resized (same relative paths as in the ledger, so no ledger row changes);
   * README.md (attribution, licence), slim requirements.txt, .gitignore.
 
@@ -54,6 +56,8 @@ __pycache__/
 {MARKER}
 # written at runtime by Investigate (8D PDF + drift chart next to the ledger)
 demo/8D_*
+# 8D PDFs / charts of the simulated suppliers' signed 8Ds (the OEM pages do not use them)
+demo/suppliers/*/8D_*
 """
 
 
@@ -83,7 +87,13 @@ Ollama).
 - Complaints, 8D drafts and sign-offs made in the hosted app are written to its local disk, are shared by
   everyone using the same running app, and are lost when it restarts.
 
-Pages: Overview · Live inspection · Drift & sensors · Complaints & 8D · Evidence ledger.
+- `demo/suppliers/` holds four simulated suppliers ("Demo supplier A–D (simulated)"), each a run of the same
+  shift simulator with its own seed and drift scenario in its own ledger file ({stats['supplier_line']}), and the
+  failure-pattern knowledge base ({stats['kb_entries']} entries, all synthetic seeds: the 4 fictional past 8Ds and
+  one template 8D per drifting supplier, signed by "Demo QE (simulated)").
+
+Pages: Supplier section: Overview · Live inspection · Drift & sensors · Complaints & 8D · Evidence ledger.
+OEM section: OEM view (suppliers, lots, quality passports with JSON / PDF export and verification) · Failure patterns.
 
 ## Run
 
@@ -149,21 +159,71 @@ def _build_ledger(db: Path) -> dict:
                  "lots": ", ".join(r[0] for r in conn.execute("SELECT DISTINCT lot_id FROM parts ORDER BY lot_id"))}
     finally:
         conn.close()
-    # One self-contained file (no -wal / -shm next to it).
+    _compact(db)
+    return stats
+
+
+def _compact(db: Path) -> None:
+    """One self-contained file (no -wal / -shm next to it)."""
     c = sqlite3.connect(db)
     c.execute("PRAGMA journal_mode=DELETE")
     c.execute("VACUUM")
     c.close()
-    return stats
 
 
-def _bundle_images(db: Path, out: Path, size: int) -> tuple[int, int]:
+def _build_suppliers(out: Path) -> dict:
+    """Four simulated supplier ledgers + KB in demo/suppliers (the app finds them next to demo/ledger.db)."""
+    import os
+    from nirikshak.ledger import connect, verify_chain
+    from nirikshak.oem import kb, suppliers
+
+    root = out / "demo" / "suppliers"
+    old = {k: os.environ.get(k) for k in ("NIRIKSHAK_SUPPLIERS_DIR", "NIRIKSHAK_DB")}
+    os.environ["NIRIKSHAK_SUPPLIERS_DIR"] = str(root)
+    os.environ["NIRIKSHAK_DB"] = str(out / DB_REL)
+    try:
+        info = suppliers.build(fresh=True)
+        conn = kb.open_kb()
+        try:
+            v = kb.verify_kb(conn)
+            n_kb = len(kb.entries(conn))
+        finally:
+            conn.close()
+        if not v.ok:
+            raise SystemExit(f"KB chain failed: {v}")
+        dbs = []
+        for s in suppliers.SUPPLIERS:
+            p = suppliers.ledger_path(s)
+            c = connect(p)
+            try:
+                if not verify_chain(c).ok:
+                    raise SystemExit(f"verify_chain failed on {p}")
+            finally:
+                c.close()
+            dbs.append(p)
+    finally:
+        for k, val in old.items():
+            if val is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = val
+    for p in dbs + [root / "kb.db"]:
+        _compact(p)
+    for f in root.glob("*/8D_*"):       # signed seed 8Ds' PDF / chart (~9 MB each): the OEM pages do not use them
+        f.unlink()
+    line = "; ".join(f"{i['supplier'].replace(' (simulated)', '')}: {i['alerts']} alert(s)" for i in info)
+    return {"supplier_dbs": dbs, "supplier_line": line, "kb_entries": n_kb}
+
+
+def _bundle_images(dbs: list[Path], out: Path, size: int) -> tuple[int, int]:
     from PIL import Image
 
-    c = sqlite3.connect(db)
-    imgs = {r[0] for r in c.execute("SELECT DISTINCT image_path FROM parts WHERE image_path IS NOT NULL")}
-    heats = {r[0] for r in c.execute("SELECT DISTINCT heatmap_path FROM parts WHERE heatmap_path IS NOT NULL")}
-    c.close()
+    imgs, heats = set(), set()
+    for db in dbs:
+        c = sqlite3.connect(db)
+        imgs |= {r[0] for r in c.execute("SELECT DISTINCT image_path FROM parts WHERE image_path IS NOT NULL")}
+        heats |= {r[0] for r in c.execute("SELECT DISTINCT heatmap_path FROM parts WHERE heatmap_path IS NOT NULL")}
+        c.close()
     missing = [p for p in sorted(imgs | heats) if not (ROOT / p).exists()]
     if missing:
         raise SystemExit(f"{len(missing)} image(s) referenced by the ledger are not on this machine, "
@@ -204,7 +264,8 @@ def main() -> None:
 
     _copy_code(out)
     stats = _build_ledger(out / DB_REL)
-    n_img, n_heat = _bundle_images(out / DB_REL, out, args.size)
+    stats.update(_build_suppliers(out))
+    n_img, n_heat = _bundle_images([out / DB_REL, *stats["supplier_dbs"]], out, args.size)
     stats.update(images=n_img, heatmaps=n_heat, size=args.size)
 
     (out / "README.md").write_text(readme(stats), encoding="utf-8")
@@ -214,6 +275,7 @@ def main() -> None:
     print(f"streamlit_demo built at {out}")
     print(f"  ledger: {stats['parts']} parts, {stats['labels']} labels, {stats['alerts']} alert(s), "
           f"chain verified ({stats['rows_checked']} rows)")
+    print(f"  suppliers: {stats['supplier_line']}; kb: {stats['kb_entries']} entries, chains verified")
     print(f"  images: {n_img} test images + {n_heat} heatmaps, longest side {args.size} px")
     for sub in ("data", "outputs", "demo", "static", "nirikshak"):
         if (out / sub).exists():

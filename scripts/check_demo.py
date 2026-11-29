@@ -4,8 +4,8 @@ streamlit_demo/requirements.txt installed:
     <venv>/python scripts/check_demo.py [streamlit_demo]
 
 Copies the folder to a temp dir (Investigate writes to the ledger; the bundle is not changed), clears
-NIRIKSHAK_DEMO_REPLAY / NIRIKSHAK_DB (no secrets on the host), then with Streamlit's AppTest loads all five
-pages and clicks Investigate. Fails if a page raises, the licence footer is missing, replay mode or the
+NIRIKSHAK_DEMO_REPLAY / NIRIKSHAK_DB (no secrets on the host), then with Streamlit's AppTest loads all seven
+pages (Supplier and OEM sections) and clicks Investigate. Fails if a page raises, the licence footer is missing, replay mode or the
 bundled ledger did not switch on by themselves, the code is not the bundle's copy, a heavy package
 (torch, anomalib, sklearn, openvino) is imported, or anything opens a URL (no Ollama / LLM call).
 """
@@ -19,7 +19,8 @@ import urllib.request
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-PAGES = ["views/overview.py", "views/live.py", "views/drift.py", "views/complaints.py", "views/ledger.py"]
+PAGES = ["views/overview.py", "views/live.py", "views/drift.py", "views/complaints.py", "views/ledger.py",
+         "views/oem.py", "views/patterns.py"]
 HEAVY = ("torch", "anomalib", "sklearn", "openvino")
 
 calls: list[str] = []
@@ -43,7 +44,8 @@ def main() -> int:
         return 2
     here = Path(tempfile.mkdtemp()) / "app"
     shutil.copytree(src, here, ignore=shutil.ignore_patterns(".git", "__pycache__"))
-    for k in ("NIRIKSHAK_DEMO_REPLAY", "NIRIKSHAK_DB", "OLLAMA_HOST", "NIRIKSHAK_LLM"):
+    for k in ("NIRIKSHAK_DEMO_REPLAY", "NIRIKSHAK_DB", "OLLAMA_HOST", "NIRIKSHAK_LLM", "NIRIKSHAK_SUPPLIERS_DIR",
+              "NIRIKSHAK_SUPPLIER"):
         os.environ.pop(k, None)
     os.environ["MPLBACKEND"] = "Agg"
     os.chdir(here)
