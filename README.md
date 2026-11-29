@@ -58,6 +58,25 @@ ledger facts.
 
 The image AUROC and the reject threshold are measured on the same MVTec test set, so they are optimistic.
 
+### CPU inference (OpenVINO, PatchCore screw, 160 test images, batch 1)
+
+Measured 29 Nov 2026 on the laptop CPU (Intel Core i7-14650HX, 16 cores / 24 threads, OpenVINO 2026.4.1) with
+`python bench/run.py`. The 4-thread rows limit OpenVINO to 4 threads on the same laptop as a Pi-class constraint;
+they are **not** Raspberry Pi measurements. "Incl. read" = PNG read + resize + inference. Raw rows: `bench/results.csv`.
+
+| Setting | Precision | Size on disk | Inference mean / p95 | Incl. read mean / p95 | Parts/min | Image AUROC |
+|---|---|---|---|---|---|---|
+| All threads (24) | FP32 | 301.0 MB | 1366.9 / 1444.6 ms | 1432.4 / 1506.0 ms | 41.9 | 0.9697 |
+| All threads (24) | INT8 | 277.3 MB | 1275.2 / 1332.7 ms | 1334.3 / 1391.7 ms | 45.0 | 0.8563 |
+| 4-thread CPU, Pi-class constraint | FP32 | 301.0 MB | 881.6 / 890.9 ms | 935.4 / 947.7 ms | 64.1 | 0.9697 |
+| 4-thread CPU, Pi-class constraint | INT8 | 277.3 MB | 791.2 / 802.5 ms | 843.0 / 859.8 ms | 71.2 | 0.8563 |
+
+Export: `python -m nirikshak.inspect.export_int8` (INT8 = NNCF post-training quantization, calibrated on the 300
+train/good images only). INT8 quantizes the WideResNet backbone, but PatchCore's 32768 x 1536 float32 memory
+bank and its nearest-neighbour search stay float, so the size drops only 8%. INT8 also loses image AUROC
+(0.970 -> 0.856), so FP32 stays the inspection model for now.
+
+
 ## Data licence
 
 MVTec AD is licensed **CC BY-NC-SA 4.0** (non-commercial). The dataset is not in this repo (`data/` is

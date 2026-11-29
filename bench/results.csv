@@ -1,0 +1,5 @@
+run_ts,machine,cpu,os,label,threads_requested,threads_used,openvino,precision,model_mb,n_images,warmup,infer_mean_ms,infer_p95_ms,e2e_mean_ms,e2e_p95_ms,parts_per_min,image_auroc
+2026-11-29T12:48:46,KRIS-LAPTOP,Intel(R) Core(TM) i7-14650HX,Windows 10 build 10.0.26300 AMD64,all threads,all,24,2026.4.1,FP32,301.0,160,5,1366.9,1444.6,1432.4,1506.0,41.9,0.9697
+2026-11-29T12:48:46,KRIS-LAPTOP,Intel(R) Core(TM) i7-14650HX,Windows 10 build 10.0.26300 AMD64,all threads,all,24,2026.4.1,INT8,277.3,160,5,1275.2,1332.7,1334.3,1391.7,45.0,0.8563
+2026-11-29T12:56:22,KRIS-LAPTOP,Intel(R) Core(TM) i7-14650HX,Windows 10 build 10.0.26300 AMD64,"4-thread CPU, Pi-class constraint",4,4,2026.4.1,FP32,301.0,160,5,881.6,890.9,935.4,947.7,64.1,0.9697
+2026-11-29T12:56:22,KRIS-LAPTOP,Intel(R) Core(TM) i7-14650HX,Windows 10 build 10.0.26300 AMD64,"4-thread CPU, Pi-class constraint",4,4,2026.4.1,INT8,277.3,160,5,791.2,802.5,843.0,859.8,71.2,0.8563

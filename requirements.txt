@@ -27,5 +27,12 @@ anomalib==2.7.1
 opencv-python-headless
 scikit-learn
 
+# Edge export + CPU benchmark (nirikshak/inspect/export_int8.py, bench/run.py)
+# bench/run.py itself needs only openvino, numpy, Pillow (meant to run on a Raspberry Pi 4B; not yet tested there)
+openvino==2026.4.1
+nncf==3.4.0
+onnxscript==0.7.2
+Pillow
+
 # Tests
 pytest>=8.0
